@@ -169,7 +169,10 @@ file, update the node's data as one undoable step, show a message) and no DOM or
 - **Autosave**: 800 ms after the last change (and when the page is hidden) the drawing is written to
   IndexedDB as `current`. Before New, Open or an example replaces the drawing, `current` is kept as
   `previous` (the **Previous** button reopens it). At start-up a damaged `current` falls back to
-  `previous` with a notice. A Web Lock makes a second tab read-only for autosave.
+  `previous` with a notice. A Web Lock makes a second tab read-only for autosave. Previous parses the
+  stored drawing before it swaps the two records, so an unreadable one never becomes `current`. A
+  `current` written by a newer format version (`NewerVersionError` from the validator) is not damaged:
+  the tab keeps it, stops autosaving (`Autosave.suspend()`) and says so.
 - **Files**: Save downloads `*.rcanvas.json`; Open reads a picked or dropped file through the validator.
 - **Export**: SVG is written from the model (not traced from the canvas), with all text escaped and
   optionally the fonts embedded; PNG is drawn by the same painters into an offscreen canvas at any scale
