@@ -131,6 +131,24 @@ for the SVG export and 99.5 ms for opening the file), with the same startup time
 300-node chart is the case where dagre fails on nested subgraphs and the import falls back to a flat
 layout (see `docs/MERMAID.md`); the time includes both attempts.
 
+## Rerun in the independent review (wave 2, 2026-12-25)
+
+Same machine and browser, from a fresh clone of 0.1.0 (f447c11), `node tests/perf/bench.mjs` and
+`node tests/perf/app-metrics.mjs`. The claims above hold within the run-to-run spread:
+
+- Pan at 100%: median 1.0, 1.1, 0.9 ms (p95 1.6, 1.6, 1.5) at 1,016, 10,100, 50,529 nodes. Zoom:
+  median 2.9, 1.6, 1.3 ms, p95 15.3, 22.3, 20.1 ms. Pan with everything in view: 0.3, 0.4, 0.3 ms.
+  Moving one node: 1.4, 1.4, 1.6 ms. Raw geometry: Canvas 2D 23.7 ms against WebGL2 0.3 ms.
+- Scene index build 4-5, 25-27, 113-127 ms. The heap without a forced collection reached 106.5 MB at
+  50,529 nodes, above the 98.8 MB of the table.
+- Startup: ready 122.1, 137.7, 130.2 ms and first frame 172.8, 209.6, 247.0 ms; heap after collection
+  3.1, 5.3, 12.9 MB. Autosave 47.0 ms, reopening 144.2 ms, SVG export 771.8 ms; Mermaid 21.9, 7.2,
+  185.4 ms.
+
+Mermaid at size, measured in the review on 0.1.1 in Chrome (`app.parseMermaid`, the call the drawer
+makes after each pause in typing): 63 ms for 300 generated nodes and links, 159 ms for 1,000, 543 ms for
+2,999; with the nodes in 10 subgraphs, 663 ms for 1,000 and 4,740 ms for 2,999. See `docs/MERMAID.md`.
+
 ## Not measured
 
 - Frame times on other GPUs, integrated graphics, other browsers, or at device scale 2 (high-DPI).

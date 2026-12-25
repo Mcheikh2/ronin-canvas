@@ -28,7 +28,7 @@
     "Accessibility specialist"
   ],
   "status": "usable",
-  "status_note": "Version 0.1.0. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
+  "status_note": "Version 0.1.1: 0.1.0 plus the fixes of the independent review (wave 2), see VERIFICATION.md. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
   "working": [
     "Boxes in 15 shapes, notes, code blocks, text, lifelines and frames placed by hand; labels edited in place (e2e 'drawing through the UI', 'tools')",
     "Frames that carry their contents, nesting and reparenting; groups; align, distribute and order (unit commands.test.ts; e2e 'tools', 'inspector')",
@@ -40,25 +40,26 @@
     "Markdown notes sanitised by construction: raw HTML shown as text, unsafe link targets dropped, images never loaded (unit text.test.ts; e2e canary test; screenshot 02)",
     "Code blocks highlighted with Prism, with line numbers (unit; screenshot 02)",
     "Images picked, pasted or dropped; drawn, saved in the file and embedded in SVG exports; broken images refused (e2e, PNG files)",
-    "IndexedDB autosave, reload, Previous drawing, versioned .rcanvas.json save and open, damaged files refused with the open drawing kept (e2e 'persistence'; unit schema.test.ts)",
-    "A second tab of the same browser profile does not autosave and says so; it autosaves once the first tab is closed (e2e)",
+    "IndexedDB autosave, reload, Previous drawing, versioned .rcanvas.json save and open, damaged files refused with the open drawing kept; Previous refuses an unreadable stored drawing and changes nothing, and an autosave written by a newer format version is kept while the tab stops autosaving (e2e 'persistence', two of its tests added in the review; unit schema.test.ts)",
+    "A second tab of the same browser profile does not autosave and says so; once the first tab is closed and the second is reloaded, it autosaves (e2e)",
     "Clipboard copy and paste validated like files; text copied elsewhere later is pasted instead of the page's older copy; dropped drawing, Mermaid and image files (e2e)",
-    "Mermaid import with its own parser: flowcharts (TB, TD, BT, LR, RL; shapes; link styles; labels; subgraphs) and sequence diagrams, laid out with dagre, errors with line and column (unit mermaid.test.ts; e2e; screenshots 04, 07)",
+    "Mermaid import with its own parser: flowcharts (TB, TD, BT, LR, RL; shapes; link styles; labels; subgraphs) and sequence diagrams, laid out with dagre, errors with line and column; each line read in time linear in its length (unit mermaid.test.ts, with timing tests at 90,000 characters; e2e; screenshots 04, 07)",
     "Export to SVG (fonts, title block, background and selection options), PNG at a chosen scale within browser limits, and JSON (e2e 'export', 'export options'; screenshot 06)",
     "Custom node registry and the example plugin example.service-status fed by a local JSON file, its fixture data labelled as such (unit plugin.test.ts; e2e; screenshot 08)",
     "Large-drawing renderer: rbush culling, level of detail, pan by shifting the previous image, dirty regions, WebGL2 overview (npm run bench at 1,016, 10,100 and 50,529 nodes; screenshots 03, 03b)",
-    "Accessibility: every control named in Chrome's accessibility tree, keyboard navigation of nodes, visible focus, 4.5:1 text contrast (e2e 'accessibility'; unit contrast.test.ts; screenshot 09)",
+    "Accessibility: every control named in Chrome's accessibility tree, keyboard navigation of nodes, Enter and Space press a focused button, visible focus, 4.5:1 text contrast (e2e 'accessibility'; unit contrast.test.ts; screenshots 09 and review-enter-on-export-button)",
     "No network: CSP connect-src 'none'; a canary server on 127.0.0.1:47249 records no request from notes, labels, imports or exports (e2e)",
-    "Single-file build (dist-single/ronin-canvas.html, 580 KB) runs from disk with a hash-based CSP (e2e 'single-file build')"
+    "Single-file build (dist-single/ronin-canvas.html, 582 KB) runs from disk with a hash-based CSP (e2e 'single-file build')"
   ],
   "missing": [],
   "untested": [
-    "The operating system's clipboard and drag and drop from a file manager: the tests send the browser's clipboard and drop events with the data directly; cut (Ctrl+X) was not run",
+    "The operating system's clipboard and drag and drop from a file manager: the tests send the browser's clipboard and drop events with the data directly. Cut was run once in the review with a synthetic cut event (the node was copied in both formats and deleted as one undo step; undo brought it back), never with Ctrl+X and the system clipboard",
     "Touch input and a real trackpad pinch (Ctrl+wheel, which Chrome sends for a pinch, is tested)",
     "Browsers other than Chrome 159 (Edge, Firefox, Safari) and systems other than Windows 11",
     "Device pixel ratios above 1 (high-DPI screens): every test, capture and benchmark ran at 1",
     "Screen readers (NVDA, JAWS, VoiceOver, Narrator): only the accessibility tree was checked",
-    "The GitHub Actions workflow .github/workflows/ci.yml has never run"
+    "The GitHub Actions workflow .github/workflows/ci.yml has never run",
+    "Images whose header declares a very large size (a few KB that decode to gigabytes): createImageBitmap decodes them in full; what Chrome does with one was not tried"
   ],
   "known_limitations": [
     "Between 20% and about 40% zoom a full redraw can take about 20 ms (p95) on the test machine",
@@ -67,7 +68,9 @@
     "Mermaid: flowcharts and sequence diagrams only; styling, click and activation statements are skipped with a warning; large charts whose subgraphs are crossed by links may be laid out flat with overlapping frames (the import says so)",
     "Autosave keeps one drawing and the previous one per browser profile; use files for more",
     "PNG export is limited by browsers to 16,384 pixels a side and 268 million pixels",
-    "Links in notes are drawn but never opened"
+    "Links in notes are drawn but never opened",
+    "The Mermaid drawer runs the whole import, dagre layout included, on the page's main thread after every pause in typing: in Chrome about 0.16 s for 1,000 nodes, 0.54 s for 2,999, and 4.7 s for 2,999 nodes in 10 subgraphs that the links cross (docs/MERMAID.md)",
+    "The arrows and Delete act on the selection wherever the focus is outside a text field, also while a toolbar or panel button has it (only Enter and Space are left to the button)"
   ],
   "dependencies": [
     "@dagrejs/dagre 3.1.5 (MIT; bundles @dagrejs/graphlib 4.1.0, MIT)",
@@ -89,7 +92,7 @@
   },
   "tests": {
     "ran": true,
-    "passed": 143,
+    "passed": 150,
     "failed": 0,
     "skipped": 0,
     "command": "npm run test:all",
@@ -156,6 +159,18 @@
       "caption": "Keyboard navigation: a node reached with Tab, with its dashed focus ring",
       "kind": "browser",
       "command": "npm run build && node scripts/screenshots.mjs"
+    },
+    {
+      "file": "docs/screenshots/review-enter-on-export-button.png",
+      "caption": "Review capture: Enter on the focused Export button opens the export dialog while a code block is selected (before 0.1.1 it opened the block's text editor)",
+      "kind": "browser",
+      "command": "npm run build && node scripts/screenshots.mjs review"
+    },
+    {
+      "file": "docs/screenshots/review-newer-autosave-kept.png",
+      "caption": "Review capture: an autosave written by a newer format version is kept; the notice says so and the status line reads Autosave off",
+      "kind": "browser",
+      "command": "npm run build && node scripts/screenshots.mjs review"
     }
   ],
   "performance": [
@@ -191,7 +206,7 @@
     },
     {
       "metric": "Scene index build (rbush) and JavaScript heap in the benchmark",
-      "value": "load 5-7, 27-35, 146-210 ms; heap 7-15, 19-35, 64-99 MB at 1,016, 10,100, 50,529 nodes",
+      "value": "load 5-7, 27-35, 146-210 ms; heap 7-15, 19-35, 64-107 MB at 1,016, 10,100, 50,529 nodes (the review's re-run measured load 4-5, 25-27, 113-127 ms and a heap of up to 106.5 MB at 50,529 nodes)",
       "method": "same benchmark run; heap is performance.memory.usedJSHeapSize after each scenario, without forcing a garbage collection",
       "date": "2026-12-25"
     },
@@ -220,9 +235,15 @@
       "date": "2026-12-25"
     },
     {
+      "metric": "Mermaid import of large generated flowcharts (what the drawer's live check costs)",
+      "value": "63 ms for 300 nodes and links, 159 ms for 1,000, 543 ms for 2,999; with the nodes in 10 subgraphs that the links cross, 663 ms for 1,000 and 4,740 ms for 2,999",
+      "method": "review (wave 2): app.parseMermaid(source), the call the drawer makes, timed in the page on the production build in Chrome 159 headless, one run each",
+      "date": "2026-12-25"
+    },
+    {
       "metric": "Fresh clone install and full check",
-      "value": "npm ci 3.0 s (31 packages); npm run test:all 20.9 s; node_modules 104 MB",
-      "method": "git clone of commit fcdc55e into a scratch folder, npm cache already warm, timed with the shell's time",
+      "value": "npm ci 3.1 s (31 packages); npm run test:all 22.0 s: build 1.8 s, 127 unit tests 1.1 s, 23 end-to-end tests 18.5 s; node_modules 104 MB",
+      "method": "review (wave 2): git clone of commit 4fd2fe8 (0.1.1, all of its code) into a git-ignored scratch folder, npm cache already warm, timed in the shell; the builder's own check of commit fcdc55e measured npm ci 3.0 s and test:all 20.9 s",
       "date": "2026-12-25"
     }
   ],
@@ -234,10 +255,17 @@
     "Copy as Mermaid"
   ],
   "review": {
-    "verdict": "not reviewed",
-    "by": "",
-    "date": "",
-    "open_issues": []
+    "verdict": "verified-with-issues",
+    "by": "verify agent, wave 2",
+    "date": "2026-12-25",
+    "open_issues": [
+      "medium: the Mermaid drawer re-imports the whole source, dagre layout included, on the main thread after every pause in typing; 4.7 s per check for 2,999 nodes in 10 subgraphs in Chrome (documented in docs/MERMAID.md, not fixed)",
+      "low: a damaged (not newer) current autosave is overwritten by the first edit after the start-up notice, so the unreadable record cannot be recovered by hand",
+      "low: the export dialog does not catch errors other than ExportError (for example a failed canvas.toBlob): no notice, only a console error (not triggered in testing)",
+      "low: the arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept as the documented global shortcuts; Enter and Space were fixed)",
+      "low: JSON export of a selection looks up each node's parent with a linear search, quadratic in the number of selected nodes",
+      "low: tests/perf/bench.mjs hides vite preview's own output when the preview fails to start (for example Vite 8's lock against a second preview of the same folder)"
+    ]
   },
   "updated": "2026-12-25"
 }
