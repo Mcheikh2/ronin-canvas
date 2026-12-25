@@ -1,0 +1,38 @@
+{
+  "name": "ronin-canvas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An infinite drafting table for technical diagrams: own Canvas 2D renderer, routed connectors, markdown notes, code blocks, layers, Mermaid import, SVG and PNG export.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 47240 --strictPort",
+    "build": "npm run typecheck && vite build && node scripts/build-single.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 47241 --strictPort",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=4 \"tests/unit/**/*.test.ts\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.e2e.test.mjs\"",
+    "test:all": "node scripts/run-all-tests.mjs",
+    "bench": "node tests/perf/bench.mjs",
+    "vendor-fonts": "node scripts/vendor-fonts.mjs"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "marked": "18.4.4",
+    "prismjs": "1.30.0",
+    "rbush": "4.0.1"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans-condensed": "5.3.1",
+    "@types/node": "24.19.5",
+    "@types/prismjs": "1.26.6",
+    "@types/rbush": "4.0.0",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}
