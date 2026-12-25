@@ -118,8 +118,17 @@ async function geometryBench(cfg: GeometryConfig) {
 export interface RendererConfig {
   kind: "renderer";
   nodes: number;
-  scenario: "pan-detail" | "pan-detail-full" | "pan-far" | "zoom" | "edit";
+  /**
+   * pan-detail: 100% zoom, pan 8 px right and 3 px down per frame (shift + strips);
+   * pan-detail-full: the same with every frame redrawn in full (no shift, no dirty regions);
+   * pan-far / pan-far-2d: the whole drawing on screen, panned (WebGL2 overview / Canvas 2D overview);
+   * zoom / zoom-2d: from the whole drawing to 150% and back (WebGL2 / Canvas 2D below FAR_ZOOM);
+   * edit: one box moved 10 px per frame at 100% (dirty regions).
+   */
+  scenario: "pan-detail" | "pan-detail-full" | "pan-far" | "pan-far-2d" | "zoom" | "zoom-2d" | "edit";
   frames: number;
+  /** Also return every frame (zoom, time, mode, items drawn). */
+  trace?: boolean;
 }
 
 async function rendererBench(cfg: RendererConfig) {
@@ -142,10 +151,10 @@ async function rendererBench(cfg: RendererConfig) {
   });
   const content = scene.contentBounds()!;
   const v = renderer.view;
-  const docCtx = renderer.documentCanvas.getContext("2d")!;
-  const sync = () => docCtx.getImageData(0, 0, 1, 1);
+  if (cfg.scenario === "pan-far-2d" || cfg.scenario === "zoom-2d") renderer.useWebGL = false;
+  const sync = () => renderer.finish();
   const tFirst = performance.now();
-  if (cfg.scenario === "pan-far") v.fit(content, 20, 1);
+  if (cfg.scenario === "pan-far" || cfg.scenario === "pan-far-2d") v.fit(content, 20, 1);
   else {
     v.zoom = 1;
     v.centerOn({ x: (content.minX + content.maxX) / 2, y: (content.minY + content.maxY) / 2 });
@@ -169,10 +178,11 @@ async function rendererBench(cfg: RendererConfig) {
     const vb = v.worldBounds();
     return [...store.nodes.values()].find((n) => n.type === "box" && n.x > vb.minX + 100 && n.y > vb.minY + 100 && n.x < vb.maxX - 200 && n.y < vb.maxY - 200)?.id ?? nodeIds[0]!;
   })();
+  const trace: Array<Record<string, number | string>> = [];
   for (let i = 0; i < cfg.frames; i++) {
     if (cfg.scenario === "pan-detail" || cfg.scenario === "pan-detail-full") v.panBy(-8, -3);
-    else if (cfg.scenario === "pan-far") v.panBy(-8, -3);
-    else if (cfg.scenario === "zoom") {
+    else if (cfg.scenario === "pan-far" || cfg.scenario === "pan-far-2d") v.panBy(-8, -3);
+    else if (cfg.scenario === "zoom" || cfg.scenario === "zoom-2d") {
       // From the far overview to 150% and back: every frame is a full redraw.
       const t = i / (cfg.frames - 1);
       const s = t < 0.5 ? t * 2 : 2 - t * 2;
@@ -187,6 +197,7 @@ async function rendererBench(cfg: RendererConfig) {
     sync();
     samples.push(performance.now() - a);
     modes[st.mode] = (modes[st.mode] ?? 0) + 1;
+    if (cfg.trace) trace.push({ zoom: Math.round(v.zoom * 1000) / 1000, ms: Math.round((performance.now() - a) * 10) / 10, mode: st.mode, nodes: st.nodes, edges: st.edges, batched: st.batched, routes: st.routesComputed, pending: st.pendingRoutes });
   }
   const heap1 = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
   const result = {
@@ -205,6 +216,7 @@ async function rendererBench(cfg: RendererConfig) {
     routeComputations: scene.routeComputations,
     heapMB: heap1 !== null ? Math.round(heap1 / 1e5) / 10 : null,
     heapBeforeMB: heap0 !== null ? Math.round(heap0 / 1e5) / 10 : null,
+    ...(cfg.trace ? { trace } : {}),
   };
   renderer.destroy();
   host.remove();

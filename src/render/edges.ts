@@ -145,6 +145,66 @@ export function drawEdge(env: DrawEnv, edge: CanvasEdge, route: Route, color: st
   }
 }
 
+/**
+ * Connectors drawn together: one stroke per line style and one fill for every arrowhead. Used when
+ * connector labels are hidden (zoomed out), where per-connector state changes dominated the frame; the
+ * pixels are the same as drawing them one by one in ink. Other marker kinds are drawn one by one.
+ */
+export class EdgeBatch {
+  private lines = new Map<string, { path: Path2D; width: number; dash: number[] }>();
+  private arrows: Path2D | null = null;
+  private rest: Array<{ at: Point; angle: number; kind: Marker; width: number }> = [];
+
+  add(env: DrawEnv, edge: CanvasEdge, route: Route): void {
+    const width = env.line(edgeWidth(edge));
+    const dash = dashFor(edge, env.line);
+    const key = `${width}|${dash.join(",")}`;
+    let g = this.lines.get(key);
+    if (!g) {
+      g = { path: new Path2D(), width, dash };
+      this.lines.set(key, g);
+    }
+    tracePath(g.path, route.path);
+    this.marker(route.end, route.endAngle, edge.endMarker, width);
+    this.marker(route.start, route.startAngle, edge.startMarker, width);
+  }
+
+  private marker(at: Point, angle: number, kind: Marker, width: number): void {
+    if (kind === "none") return;
+    if (kind !== "arrow") {
+      this.rest.push({ at, angle, kind, width });
+      return;
+    }
+    const p = markerPoints(at, angle);
+    this.arrows ??= new Path2D();
+    this.arrows.moveTo(p.tip.x, p.tip.y);
+    this.arrows.lineTo(p.left.x, p.left.y);
+    this.arrows.lineTo(p.right.x, p.right.y);
+    this.arrows.closePath();
+  }
+
+  flush(env: DrawEnv): void {
+    const { ctx } = env;
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineJoin = "miter";
+    ctx.lineCap = "butt";
+    for (const g of this.lines.values()) {
+      ctx.lineWidth = g.width;
+      ctx.setLineDash(g.dash);
+      ctx.stroke(g.path);
+    }
+    ctx.setLineDash([]);
+    if (this.arrows) {
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fill(this.arrows);
+    }
+    for (const m of this.rest) drawMarker(env, m.at, m.angle, m.kind, PALETTE.ink, m.width);
+    this.lines.clear();
+    this.arrows = null;
+    this.rest = [];
+  }
+}
+
 function svgMarker(at: Point, angle: number, kind: Marker, color: string, width: number): string {
   if (kind === "none") return "";
   const p = markerPoints(at, angle);

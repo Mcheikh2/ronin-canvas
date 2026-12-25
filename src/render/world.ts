@@ -7,7 +7,7 @@
 
 import type { NodeTypeRegistry } from "../core/registry.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Id } from "../core/types.ts";
-import { drawEdge } from "./edges.ts";
+import { drawEdge, EdgeBatch } from "./edges.ts";
 import type { DrawEnv } from "./draw-env.ts";
 import { unknownType, type NodeTypeDefinition } from "./node-types.ts";
 import type { Scene } from "./scene.ts";
@@ -149,6 +149,10 @@ export function drawWorld(scene: Scene, types: NodeTypeRegistry<NodeTypeDefiniti
 
   let routeTime = 0;
   const batch = new Batch();
+  // Straight stand-ins for connectors not routed yet, stroked once per layer.
+  let standIns: Path2D | null = null;
+  // Without labels (zoomed out) connectors are stroked together.
+  const edgeBatch = 11 * zoom < 5 ? new EdgeBatch() : null;
   for (let li = 0; li < layerCount; li++) {
     const bucket = nodeBuckets[li]!;
     if (bucket.length === 0 && edgeBuckets[li]!.length === 0) continue;
@@ -177,19 +181,24 @@ export function drawWorld(scene: Scene, types: NodeTypeRegistry<NodeTypeDefiniti
           stats.routesComputed++;
         } else {
           // Out of budget this frame: a straight stand-in now, the routed line on a following frame.
-          const sb = scene.estimateEdgeBounds(e);
-          stats.pendingRoutes.push(sb);
-          ctx.beginPath();
-          ctx.moveTo(a.x + a.w / 2, a.y + a.h / 2);
-          ctx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
-          ctx.strokeStyle = "rgba(24, 33, 46, 0.35)";
-          ctx.lineWidth = env.line(1);
-          ctx.stroke();
+          stats.pendingRoutes.push(scene.estimateEdgeBounds(e));
+          standIns ??= new Path2D();
+          standIns.moveTo(a.x + a.w / 2, a.y + a.h / 2);
+          standIns.lineTo(b.x + b.w / 2, b.y + b.h / 2);
           continue;
         }
       }
-      drawEdge(env, e, route);
+      if (edgeBatch) edgeBatch.add(env, e, route);
+      else drawEdge(env, e, route);
       stats.edges++;
+    }
+    edgeBatch?.flush(env);
+    if (standIns) {
+      ctx.strokeStyle = "rgba(24, 33, 46, 0.35)";
+      ctx.lineWidth = env.line(1);
+      ctx.setLineDash([]);
+      ctx.stroke(standIns);
+      standIns = null;
     }
     // Other nodes.
     for (; i < bucket.length; i++) {

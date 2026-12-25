@@ -72,7 +72,7 @@ for (const view of ["fit", "detail"]) {
   }
 }
 for (const nodes of [1000, 10000, 50000]) {
-  for (const scenario of ["pan-detail", "pan-detail-full", "pan-far", "zoom", "edit"]) {
+  for (const scenario of ["pan-detail", "pan-detail-full", "pan-far", "pan-far-2d", "zoom", "zoom-2d", "edit"]) {
     const r = await run({ kind: "renderer", nodes, scenario, frames: scenario === "edit" ? Math.round(frames / 2) : frames });
     results.renderer.push(r);
     console.error(`renderer ${nodes} ${scenario}: median ${r.frame.median} ms, p95 ${r.frame.p95} ms`);
