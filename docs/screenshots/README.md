@@ -27,5 +27,19 @@ One shot or a few: `node scripts/screenshots.mjs 04 07` (names starting with tho
 | `08-plugin-service-status-fixture.png` | The example plugin node `example.service-status` showing fixture data from `status.fixture.json` (labelled FIXTURE DATA on the node, in its note and in the title), selected, with its Load status JSON and Clear data actions in the inspector. | `#example=plugin`, select the node, 125% |
 | `09-keyboard-focus.png` | Keyboard navigation: the canvas reached with Tab from the toolbar, then a node chosen with Tab; the focused node has a dashed focus ring and is selected. | `#example=swarm`, focus the last tool, Tab five times, zoom to 100% |
 
+## Review captures (independent review, wave 2)
+
+Captured 2026-12-25 by the reviewer from the build of the fixed source (0.1.1), with the same script,
+viewport and browser as above. Both were opened and checked by eye after capture. Exact command:
+
+```sh
+npm run build && node scripts/screenshots.mjs review
+```
+
+| File | What it shows | How it was set up (in `scripts/screenshots.mjs`) |
+| --- | --- | --- |
+| `review-enter-on-export-button.png` | The Swarm example with the SQL code block selected (red-orange, inspector on the right) and the export dialog open, reached by pressing Enter on the focused Export button. Before the review fix, Enter there opened the code block's text editor instead. | `#example=swarm`, select the code block, focus Export, press Enter |
+| `review-newer-autosave-kept.png` | A tab whose autosave was written by a newer format version (version 2, written into IndexedDB by the script): the notice says the stored drawing is kept and this tab does not autosave, and the status line reads "Autosave off". Before the review fix the tab started a new drawing and autosaved over it. | empty page, a version 2 `current` record put into IndexedDB, reload |
+
 The script fails if a page logs an error. Each PNG was opened and checked by eye after capture (not
 blank, fully drawn, routing finished: the script waits until no connector route is pending).

@@ -1,6 +1,6 @@
 {
   "name": "ronin-canvas",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "An infinite drafting table for technical diagrams: own Canvas 2D renderer, routed connectors, markdown notes, code blocks, layers, Mermaid import, SVG and PNG export.",
   "license": "Apache-2.0",

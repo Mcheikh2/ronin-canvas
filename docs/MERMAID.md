@@ -85,6 +85,13 @@ style is used), `click`, `href` and `callback` (no links or scripts are imported
 **Limits:** 200,000 characters of source, 3,000 nodes, 6,000 links. Beyond them the import is refused
 with the line where the limit was reached.
 
+**Time:** the drawer checks the source 250 ms after each pause in typing by running the whole import,
+layout included, on the page's main thread, and Insert runs it again. Measured in Chrome 159 in the
+review (wave 2) with generated charts: 63 ms for 300 nodes and links, 159 ms for 1,000, 543 ms for
+2,999; with the nodes in 10 subgraphs that the links cross, 663 ms for 1,000 nodes and 4.7 s for
+2,999, during which the page does not respond. Near the node limit, paste the source or load it as a
+file rather than typing it in the drawer.
+
 ## Sequence diagrams
 
 | Statement | Imported as |

@@ -7,7 +7,7 @@ import { loadFonts } from "./render/fonts.ts";
 import { createMeasurer } from "./render/measurer.ts";
 import { App } from "./ui/app.ts";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 async function main(): Promise<void> {
   const root = document.getElementById("app");

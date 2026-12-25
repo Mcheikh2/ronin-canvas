@@ -72,13 +72,19 @@ Threats considered, and the answer:
    canary server.
 3. *A drawing that crashes or freezes the app* (huge numbers, deep nesting, giant words, cycles of
    frames): limits on every field, linear-time repair of frame cycles, measured text layout for a
-   10,000-character word (unit tests); a failed open keeps the current drawing.
+   10,000-character word (unit tests); a failed open keeps the current drawing. A Mermaid source is
+   read in time linear in the length of each line: before 0.1.1 one line of 190,000 spaces or dots
+   took 20 to 38 s (found and fixed in the review, wave 2; unit tests time each such line at 90,000
+   characters). A valid but large flowchart still takes time to lay out (see `docs/MERMAID.md`).
 4. *An exported SVG that carries script into another tool*: escaped text and a fixed set of elements,
    checked by parsing the export in the e2e test.
 5. *Losing work*: autosave plus a `previous` record kept whenever New, Open or an example replaces the
    drawing; a Web Lock keeps two tabs from overwriting each other's autosave (e2e "a second tab does not
    autosave over the first ...": the second tab says so, its edit is not written, and it autosaves again
-   once the first tab is closed and it is reloaded).
+   once the first tab is closed and it is reloaded). Previous reads the stored drawing before it swaps
+   the two records, so a damaged one is never made current; an autosave written by a newer format
+   version is kept, and the tab stops autosaving and says so (e2e "Previous leaves both autosaves as
+   they are ..." and "keeps an autosave written by a newer version ...", added in the review, wave 2).
 
 Out of scope: a malicious browser extension, a compromised build or dependency, physical access to
 the machine.

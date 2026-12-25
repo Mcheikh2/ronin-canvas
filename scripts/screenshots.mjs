@@ -187,6 +187,48 @@ try {
     problems.push(...s.problems);
     await s.ctx.close();
   }
+
+  if (want("review-enter")) {
+    // Review, wave 2: Enter on the focused Export button opens the export dialog with a node selected
+    // (before the fix it opened that node's label editor).
+    const s = await openApp(browser, { hash: "#example=swarm", viewport: VIEW });
+    const { page } = s;
+    await waitUntil(page, (app) => app.store.nodes.size > 20);
+    await inApp(page, (app) => app.selection.set([[...app.store.nodes.values()].find((n) => n.type === "code").id]));
+    await page.getByRole("button", { name: "Export", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("dialog.export-dialog[open]");
+    await settle(page);
+    await shot(page, "review-enter-on-export-button.png");
+    problems.push(...s.problems);
+    await s.ctx.close();
+  }
+
+  if (want("review-newer")) {
+    // Review, wave 2: an autosave written by a newer format version is kept, and the tab stops autosaving.
+    const s = await openApp(browser, { viewport: VIEW });
+    const { page } = s;
+    const newer = JSON.stringify({ format: "ronin-canvas", version: 2, meta: { title: "From a newer build" }, layers: [], nodes: [], edges: [] });
+    await page.evaluate((json) => new Promise((resolve, reject) => {
+      const r = indexedDB.open("ronin-canvas", 1);
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const tx = r.result.transaction("drawings", "readwrite");
+        tx.objectStore("drawings").put({ json, title: "From a newer build", savedAt: new Date().toISOString() }, "current");
+        tx.oncomplete = () => {
+          r.result.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    }), newer);
+    await page.reload();
+    await page.waitForSelector("html[data-ready]");
+    await settle(page);
+    await shot(page, "review-newer-autosave-kept.png");
+    problems.push(...s.problems);
+    await s.ctx.close();
+  }
 } finally {
   await browser.close();
   preview.stop();

@@ -3,6 +3,29 @@
 All notable changes to Ronin Canvas. The format follows Keep a Changelog; versions follow Semantic
 Versioning.
 
+## [0.1.1] - 2026-12-25
+
+Fixes from the independent review (wave 2); see `VERIFICATION.md`.
+
+### Fixed
+
+- Enter on a focused toolbar or panel button presses it. With a node selected it used to open that
+  node's label editor instead (Enter on the Export button), and on the `?` button it did nothing.
+- Previous reads the stored previous drawing before swapping. A damaged record used to be swapped in
+  anyway, so the next New or Open archived it over the only stored copy of the open drawing.
+- An autosave written by a newer format version is kept: the tab says so and stops autosaving. It used
+  to be treated as damaged, and the first edit was autosaved over it.
+- Mermaid import reads long runs of spaces and dots in linear time. A `participant`, `create` or
+  `Note` line with 190,000 spaces took 30 to 38 s, and a dotted link label of 190,000 dots 20 s.
+- The notice for a file from a newer version no longer reads "Nothing was changed.. The open drawing
+  was not changed."
+
+### Tests
+
+- 126 unit tests and 23 end-to-end tests (from 123 and 20). The three new end-to-end tests fail on the
+  0.1.0 build. On the 0.1.0 parser, five of the six lines the new timing tests read took 3.4 to 8.1 s
+  each (the limit is 1 s).
+
 ## [0.1.0] - 2026-12-25
 
 First release.
