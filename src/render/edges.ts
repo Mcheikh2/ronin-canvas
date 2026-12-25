@@ -55,8 +55,10 @@ export function edgeLabel(edge: CanvasEdge, route: Route, m: Measurer): EdgeLabe
   if (!edge.label) return null;
   const mid = labelAnchor(route);
   const r = flowText([{ text: edge.label, font: EDGE_LABEL_FONT, ink: "ink2" }], m, { x: 0, y: 0, maxWidth: 180, lineHeight: 1.25, align: "center" });
-  const w = Math.max(...r.runs.map((x) => x.x + x.w), 0) - Math.min(...r.runs.map((x) => x.x), 0);
-  const minX = Math.min(...r.runs.map((x) => x.x), 0);
+  if (r.runs.length === 0) return null;
+  // The runs are centred in maxWidth; the box hugs the text itself.
+  const minX = Math.min(...r.runs.map((x) => x.x));
+  const w = Math.max(...r.runs.map((x) => x.x + x.w)) - minX;
   const padX = 4;
   const padY = 2;
   const box = { x: mid.x - w / 2 - padX, y: mid.y - r.bottom / 2 - padY, w: w + 2 * padX, h: r.bottom + 2 * padY };
@@ -117,7 +119,11 @@ function drawMarker(env: DrawEnv, at: Point, angle: number, kind: Marker, color:
   }
 }
 
-export function drawEdge(env: DrawEnv, edge: CanvasEdge, route: Route, color: string = PALETTE.ink, extraWidth = 0, withLabel = true): void {
+/**
+ * Draws a connector. `ground` is the colour under its label (the sheet, lightened by filled frames below):
+ * the label's box is painted in it to break the line without showing as a patch.
+ */
+export function drawEdge(env: DrawEnv, edge: CanvasEdge, route: Route, color: string = PALETTE.ink, extraWidth = 0, withLabel = true, ground: string = PALETTE.vellum): void {
   const { ctx } = env;
   const width = env.line(edgeWidth(edge) + extraWidth);
   ctx.beginPath();
@@ -134,8 +140,10 @@ export function drawEdge(env: DrawEnv, edge: CanvasEdge, route: Route, color: st
   if (withLabel && edge.label && 11 * env.zoom >= 5) {
     const label = edgeLabel(edge, route, env.m);
     if (label) {
-      ctx.fillStyle = PALETTE.vellum;
+      ctx.fillStyle = ground;
       ctx.fillRect(label.x, label.y, label.w, label.h);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
       for (const r of label.runs) {
         env.setFont(r.font);
         ctx.fillStyle = PALETTE.ink2;
@@ -219,7 +227,7 @@ function svgMarker(at: Point, angle: number, kind: Marker, color: string, width:
   return `<path d="M${n(c.x - s)} ${n(c.y - s)}L${n(c.x + s)} ${n(c.y + s)}M${n(c.x - s)} ${n(c.y + s)}L${n(c.x + s)} ${n(c.y - s)}" stroke="${color}" stroke-width="${n(width * 1.2)}"/>`;
 }
 
-export function edgeSvg(edge: CanvasEdge, route: Route, m: Measurer): string {
+export function edgeSvg(edge: CanvasEdge, route: Route, m: Measurer, ground: string = PALETTE.vellum): string {
   const width = edgeWidth(edge);
   const dash = edge.line === "dashed" ? ' stroke-dasharray="7 4"' : edge.line === "dotted" ? ' stroke-dasharray="1.6 3"' : "";
   let out = `<path d="${pathToSvg(route.path)}" fill="none" stroke="${PALETTE.ink}" stroke-width="${n(width)}"${dash}/>`;
@@ -227,7 +235,7 @@ export function edgeSvg(edge: CanvasEdge, route: Route, m: Measurer): string {
   out += svgMarker(route.start, route.startAngle, edge.startMarker, PALETTE.ink, width);
   const label = edgeLabel(edge, route, m);
   if (label) {
-    out += `<rect x="${n(label.x)}" y="${n(label.y)}" width="${n(label.w)}" height="${n(label.h)}" fill="${PALETTE.vellum}"/>`;
+    out += `<rect x="${n(label.x)}" y="${n(label.y)}" width="${n(label.w)}" height="${n(label.h)}" fill="${ground}"/>`;
     out += svgRuns(label.runs, 0, 0, PALETTE.ink2);
   }
   return `<g data-edge="${esc(edge.id)}">${out}</g>`;

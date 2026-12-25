@@ -1,7 +1,7 @@
 // The drawing half of node types: how each built-in type looks on the canvas and in SVG. Plugins implement
 // the same NodeTypeDefinition interface (see docs/PLUGINS.md and examples/plugins/).
 
-import { boxSpec, codeSpec, frameSpec, imageSpec, LIFELINE_HEAD, lifelineSpec, noteSpec, textSpec } from "../core/builtin-specs.ts";
+import { boxSpec, codeSpec, frameSpec, imageSpec, LIFELINE_HEAD, lifelineSpec, NOTE_FOLD, NOTE_PAD_X, NOTE_PAD_Y, noteSpec, textSpec } from "../core/builtin-specs.ts";
 import type { NodeTypeSpec } from "../core/registry.ts";
 import { isShapeKind, pathToSvg, shapeDetail, shapePath, shapeTextArea, tracePath, type PathCmd, type ShapeKind } from "../core/shapes.ts";
 import { languageLabel } from "../core/text/code.ts";
@@ -11,7 +11,7 @@ import { font, type Measurer } from "../core/text/measure.ts";
 import type { Asset, CanvasNode, NodeStyle, Rect } from "../core/types.ts";
 import { drawDecos, drawRuns, type DrawEnv, type LayoutCache } from "./draw-env.ts";
 import { DASHES, esc, fontAttrs, n, svgDecos, svgRuns } from "./svg.ts";
-import { PALETTE, STROKE } from "./theme.ts";
+import { FRAME_FILL_ALPHA, PALETTE, STROKE } from "./theme.ts";
 
 export interface SvgEnv {
   m: Measurer;
@@ -243,9 +243,7 @@ const box: NodeTypeDefinition = {
 
 // ---- note --------------------------------------------------------------------------------------------
 
-const FOLD = 12;
-const NOTE_PAD_X = 12;
-const NOTE_PAD_Y = 10;
+const FOLD = NOTE_FOLD;
 
 function noteOutline(r: Rect): PathCmd[] {
   return [
@@ -424,8 +422,10 @@ const frame: NodeTypeDefinition = {
     if (node.style.fill === "paper") {
       ctx.beginPath();
       tracePath(ctx, outline);
-      ctx.fillStyle = "rgba(238, 241, 234, 0.45)";
+      ctx.globalAlpha = FRAME_FILL_ALPHA;
+      ctx.fillStyle = PALETTE.paper;
       ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (node.style.fill === "hatch") {
       ctx.save();
       clipRect(ctx, node);
@@ -474,7 +474,7 @@ const frame: NodeTypeDefinition = {
   },
   svg(node, env) {
     let out = "";
-    if (node.style.fill === "paper") out += `<rect x="${n(node.x)}" y="${n(node.y)}" width="${n(node.w)}" height="${n(node.h)}" fill="${PALETTE.paper}" fill-opacity="0.45"/>`;
+    if (node.style.fill === "paper") out += `<rect x="${n(node.x)}" y="${n(node.y)}" width="${n(node.w)}" height="${n(node.h)}" fill="${PALETTE.paper}" fill-opacity="${FRAME_FILL_ALPHA}"/>`;
     const da = DASHES[node.style.stroke] ? ` stroke-dasharray="${DASHES[node.style.stroke]}"` : "";
     out += `<rect x="${n(node.x)}" y="${n(node.y)}" width="${n(node.w)}" height="${n(node.h)}" fill="none" stroke="${PALETTE.ink}" stroke-width="${STROKE[node.style.weight]}"${da}/>`;
     const t = Math.min(TICK, node.w / 4, node.h / 4);

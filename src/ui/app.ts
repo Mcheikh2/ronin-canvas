@@ -568,15 +568,11 @@ export class App {
     this.viewChanged();
   }
 
-  /** Scrolls so the node is in view (keyboard navigation). */
+  /** Scrolls the shortest way that shows the node clear of the floating panels (keyboard navigation). */
   reveal(id: Id): void {
     const n = this.store.nodes.get(id);
     if (!n) return;
-    const v = this.view.worldBounds(-40);
-    if (n.x < v.minX || n.y < v.minY || n.x + n.w > v.maxX || n.y + n.h > v.maxY) {
-      this.view.centerOn({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
-      this.viewChanged();
-    }
+    if (this.view.scrollIntoView(n, 40, this.overlayInsets())) this.viewChanged();
   }
 
   // ---- text editing ---------------------------------------------------------------------------------

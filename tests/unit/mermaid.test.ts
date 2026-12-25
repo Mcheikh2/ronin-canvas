@@ -7,7 +7,8 @@ import { MermaidError } from "../../src/core/mermaid/common.ts";
 import { parseFlowchart } from "../../src/core/mermaid/flowchart.ts";
 import { importMermaid } from "../../src/core/mermaid/index.ts";
 import { parseSequence } from "../../src/core/mermaid/sequence.ts";
-import { BUILTIN_SPECS } from "../../src/core/builtin-specs.ts";
+import { BUILTIN_SPECS, NOTE_PAD_X, NOTE_PAD_Y } from "../../src/core/builtin-specs.ts";
+import { layoutMarkdown } from "../../src/core/text/markdown.ts";
 import { NodeTypeRegistry } from "../../src/core/registry.ts";
 import { parseDocument, stringify } from "../../src/core/schema.ts";
 import { DocStore } from "../../src/core/store.ts";
@@ -333,6 +334,26 @@ describe("mermaid sequence diagrams", () => {
     const frames = r.fragment.nodes.filter((n) => n.type === "frame").map((f) => f.text);
     assert.deepEqual(frames.sort(), ["ALT · write succeeds", "ELSE · quota exceeded or blocked", "LOOP · every change, debounced 800 ms"]);
     assert.equal(r.fragment.nodes.filter((n) => n.type === "note").length, 1);
+  });
+
+  it("sizes notes to show their whole text, clear of the next lifeline", () => {
+    const text = "redraws only the dirty regions, then writes the change set to IndexedDB after a quiet spell";
+    const r = importMermaid(`sequenceDiagram\nparticipant A\nparticipant B\nA->>B: hi\nNote right of A: ${text}`, m);
+    const note = r.fragment.nodes.find((n) => n.type === "note")!;
+    const lay = layoutMarkdown(note.text, note.w - 2 * NOTE_PAD_X, m, note.h - 2 * NOTE_PAD_Y);
+    assert.equal(lay.truncated, false, "the note type draws all of it");
+    const [a, b] = r.fragment.nodes.filter((n) => n.type === "lifeline");
+    assert.ok(note.x > a!.x + a!.w / 2, "right of A's line");
+    assert.ok(note.x + note.w < b!.x + b!.w / 2, "and short of B's line");
+  });
+
+  it("gives the sections of one block the same left and right edges", () => {
+    const r = importMermaid("sequenceDiagram\nparticipant A\nparticipant B\nparticipant C\nalt ok\nB->>C: done\nelse failed\nB->>A: error\nend", m);
+    const [alt, other] = r.fragment.nodes.filter((n) => n.type === "frame");
+    assert.ok(alt && other);
+    assert.equal(alt.x, other.x);
+    assert.equal(alt.w, other.w);
+    assert.ok(other.y >= alt.y + alt.h - 1, "stacked, not overlapping");
   });
 
   it("reports sequence errors with line numbers", () => {

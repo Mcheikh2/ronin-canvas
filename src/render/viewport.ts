@@ -1,6 +1,13 @@
 // The camera: which part of the infinite sheet is on screen, and at what scale.
 
-import type { Bounds, Point } from "../core/types.ts";
+import type { Bounds, Point, Rect } from "../core/types.ts";
+
+export interface Insets {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+}
 
 export const MIN_ZOOM = 0.02;
 export const MAX_ZOOM = 8;
@@ -50,12 +57,11 @@ export class Viewport {
     this.y -= dy / this.zoom;
   }
 
-  /** Shows the bounds with a margin, at most at `maxZoom`. */
   /**
    * Fits `b` into the view with a margin, inside the part of the view not covered by panels that float
    * over it (`insets`, in CSS pixels).
    */
-  fit(b: Bounds, marginPx = 48, maxZoom = 1.5, insets: { top?: number; right?: number; bottom?: number; left?: number } = {}): void {
+  fit(b: Bounds, marginPx = 48, maxZoom = 1.5, insets: Insets = {}): void {
     const t = insets.top ?? 0;
     const r = insets.right ?? 0;
     const bo = insets.bottom ?? 0;
@@ -69,6 +75,29 @@ export class Viewport {
     this.zoom = Math.min(maxZoom, Math.max(MIN_ZOOM, Math.min(zx, zy)));
     this.x = (b.minX + b.maxX) / 2 - (l + areaW / 2) / this.zoom;
     this.y = (b.minY + b.maxY) / 2 - (t + areaH / 2) / this.zoom;
+  }
+
+  /**
+   * Pans the shortest way that brings `r` inside the view less `marginPx` and `insets` (CSS pixels). On an
+   * axis where `r` is larger than that area it is centred instead. Returns true when the view moved.
+   */
+  scrollIntoView(r: Rect, marginPx = 40, insets: Insets = {}): boolean {
+    const z = this.zoom;
+    const minX = this.x + ((insets.left ?? 0) + marginPx) / z;
+    const maxX = this.x + (this.width - (insets.right ?? 0) - marginPx) / z;
+    const minY = this.y + ((insets.top ?? 0) + marginPx) / z;
+    const maxY = this.y + (this.height - (insets.bottom ?? 0) - marginPx) / z;
+    const along = (lo: number, size: number, min: number, max: number): number => {
+      if (size > max - min) return lo + size / 2 - (min + max) / 2;
+      if (lo < min) return lo - min;
+      if (lo + size > max) return lo + size - max;
+      return 0;
+    };
+    const dx = along(r.x, r.w, minX, maxX);
+    const dy = along(r.y, r.h, minY, maxY);
+    if (Math.abs(dx * z) < 0.5 && Math.abs(dy * z) < 0.5) return false;
+    this.panBy(-dx * z, -dy * z);
+    return true;
   }
 
   centerOn(p: Point): void {

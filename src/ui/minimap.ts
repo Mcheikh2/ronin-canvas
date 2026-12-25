@@ -2,6 +2,7 @@
 // cached and redrawn at most four times a second while the document changes; moving the view only
 // redraws the frame on top. Click or drag to move the view there.
 
+import { LIFELINE_HEAD } from "../core/builtin-specs.ts";
 import type { Bounds } from "../core/types.ts";
 import { PALETTE } from "../render/theme.ts";
 import type { App } from "./app.ts";
@@ -87,7 +88,12 @@ export class Minimap {
       for (const n of this.app.store.nodes.values()) {
         if (!this.app.scene.isLayerVisible(n.layer)) continue;
         if (n.type === "frame") frames.rect(n.x, n.y, n.w, n.h);
-        else solid.rect(n.x, n.y, n.w, n.h);
+        else if (n.type === "lifeline") {
+          // The head box and a one-pixel line, not a solid column.
+          const head = Math.min(LIFELINE_HEAD, n.h);
+          solid.rect(n.x, n.y, n.w, head);
+          solid.rect(n.x + n.w / 2 - 0.5 / this.scale, n.y + head, 1 / this.scale, n.h - head);
+        } else solid.rect(n.x, n.y, n.w, n.h);
       }
       ctx.lineWidth = 1 / this.scale;
       ctx.strokeStyle = PALETTE.rule;

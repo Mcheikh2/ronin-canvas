@@ -37,6 +37,19 @@ export const PALETTE = {
   attr: "#5E4A1E",
 } as const;
 
+/** Opacity of the paper fill of a frame: the sheet shows through it. */
+export const FRAME_FILL_ALPHA = 0.45;
+
+/** The colour of `base` (a #rrggbb colour) under `count` paper-filled frames. */
+export function underFrames(base: string, count: number): string {
+  if (count <= 0) return base;
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const paper = rgb(PALETTE.paper);
+  let c = rgb(base);
+  for (let k = 0; k < count; k++) c = c.map((v, i) => paper[i]! * FRAME_FILL_ALPHA + v * (1 - FRAME_FILL_ALPHA));
+  return ("#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")).toUpperCase();
+}
+
 export function inkColor(role: InkRole): string {
   switch (role) {
     case "ink":

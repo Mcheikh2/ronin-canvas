@@ -3,6 +3,7 @@
 // file format). Hidden layers are left out of SVG and PNG.
 
 import { expandBounds, rectBounds, unionBounds } from "../core/geometry.ts";
+import { drawnUnderConnectors } from "../core/builtin-specs.ts";
 import type { NodeTypeRegistry } from "../core/registry.ts";
 import type { Measurer } from "../core/text/measure.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Id } from "../core/types.ts";
@@ -14,7 +15,7 @@ import type { Scene } from "../render/scene.ts";
 import { esc, n } from "../render/svg.ts";
 import { PALETTE } from "../render/theme.ts";
 import { drawTitleBlock, TITLE_BLOCK_H, TITLE_BLOCK_W, titleBlockSvg } from "../render/title-block.ts";
-import { drawWorld, typeOf } from "../render/world.ts";
+import { drawWorld, labelGround, typeOf } from "../render/world.ts";
 import { scaleLabel } from "../render/grid.ts";
 
 /** Chrome's limits for one canvas: 16,384 px a side and 268,435,456 pixels in all. */
@@ -88,7 +89,7 @@ function sortForDrawing(scene: Scene, nodes: CanvasNode[], edges: CanvasEdge[]):
     if (!b) byLayer.set(layer, (b = { frames: [], others: [], edges: [] }));
     return b;
   };
-  for (const nd of nodes) (nd.type === "frame" ? bucket(nd.layer).frames : bucket(nd.layer).others).push(nd);
+  for (const nd of nodes) (drawnUnderConnectors(nd.type) ? bucket(nd.layer).frames : bucket(nd.layer).others).push(nd);
   for (const e of edges) bucket(e.layer).edges.push(e);
   for (const layer of scene.store.layers) {
     const b = byLayer.get(layer.id);
@@ -127,7 +128,8 @@ export function exportSvg(ctx: ExportContext, opts: SvgOptions): string {
   if (opts.background !== "none") parts.push(`<rect x="${n(p.sheet.minX)}" y="${n(p.sheet.minY)}" width="${n(w)}" height="${n(h)}" fill="${opts.background === "vellum" ? PALETTE.vellum : PALETTE.paper}"/>`);
   for (const item of sortForDrawing(scene, p.nodes, p.edges)) {
     if (item.kind === "edge") {
-      parts.push(edgeSvg(item.edge, scene.route(item.edge), m));
+      const route = scene.route(item.edge);
+      parts.push(edgeSvg(item.edge, route, m, labelGround(scene, item.edge, route, opts.background === "paper" ? PALETTE.paper : PALETTE.vellum)));
     } else {
       const nd = item.node;
       parts.push(`<g data-node="${esc(nd.id)}" data-type="${esc(nd.type)}">${typeOf(ctx.types, nd.type).svg(nd, env)}</g>`);
@@ -194,7 +196,7 @@ export async function exportPng(ctx: ExportContext, opts: PngOptions): Promise<B
     for (const id of scene.store.nodes.keys()) if (!keep.has(id)) hidden.add(id);
     for (const id of scene.store.edges.keys()) if (!keep.has(id)) hidden.add(id);
   }
-  drawWorld(scene, ctx.types, env, p.sheet, { hidden, routeBudgetMs: Infinity, far: false });
+  drawWorld(scene, ctx.types, env, p.sheet, { hidden, routeBudgetMs: Infinity, far: false, sheet: opts.background === "paper" ? PALETTE.paper : PALETTE.vellum });
   if (p.titleAt) drawTitleBlock(env, p.titleAt.x, p.titleAt.y, scene.store.meta, scaleLabel(1));
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new ExportError("the browser could not encode the PNG (the image may be too large for this machine's memory)");

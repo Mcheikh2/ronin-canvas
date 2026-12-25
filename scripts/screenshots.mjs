@@ -87,7 +87,7 @@ try {
     await page.waitForFunction(() => document.querySelector(".mm-status")?.textContent?.startsWith("Flowchart"));
     await page.getByRole("button", { name: "Insert the diagram" }).click();
     await inApp(page, (app) => {
-      app.setMeta({ title: "Ronin Canvas — modules (imported from ARCHITECTURE.md)", drawingNo: "RC-ARCH-01", revision: "A", drawnBy: "Mermaid import" });
+      app.setMeta({ title: "Ronin Canvas — module map", drawingNo: "RC-ARCH-01", revision: "A", drawnBy: "Mermaid import" });
       app.selection.clear();
       app.fitToContent();
     });
@@ -177,6 +177,11 @@ try {
     await page.getByRole("button", { name: "Lifeline (L)" }).focus();
     await page.keyboard.press("Tab");
     for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+    // At 100% so the dashed focus ring reads at the size it has on screen.
+    await inApp(page, (app) => {
+      app.zoomTo(1);
+      app.reveal(app.selection.nodes[0]);
+    });
     await settle(page);
     await shot(page, "09-keyboard-focus.png");
     problems.push(...s.problems);

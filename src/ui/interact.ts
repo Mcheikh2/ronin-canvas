@@ -7,7 +7,7 @@ import type { CanvasEdge, CanvasNode, Id, Point, Rect, Side } from "../core/type
 import type { DrawEnv } from "../render/draw-env.ts";
 import { drawEdge } from "../render/edges.ts";
 import { PALETTE } from "../render/theme.ts";
-import { typeOf } from "../render/world.ts";
+import { labelGround, typeOf } from "../render/world.ts";
 import type { App, ToolId } from "./app.ts";
 import { handlePoint, HANDLES, hitEdge, hitHandle, hitNode, hitPort, nodesInRect, edgesInRect, portPoint, SIDES, type Handle } from "./hit.ts";
 
@@ -558,7 +558,8 @@ export class Controller {
     const live = edges.length <= MAX_LIVE_ROUTES;
     for (const e of edges) {
       if (live) {
-        drawEdge(env, e, app.scene.route(e, overrides));
+        const route = app.scene.route(e, overrides);
+        drawEdge(env, e, route, PALETTE.ink, 0, true, labelGround(app.scene, e, route, PALETTE.vellum));
         continue;
       }
       const a = overrides.get(e.from.node) ?? app.store.nodes.get(e.from.node);

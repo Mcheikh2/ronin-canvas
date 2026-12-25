@@ -112,6 +112,20 @@ export const imageSpec: NodeTypeSpec = {
   describe: (n) => `Image${n.text ? ` "${firstLine(n.text)}"` : ""}`,
 };
 
+/**
+ * Node types drawn below connectors in their layer, like a sheet's backdrop: frames, and lifelines so the
+ * messages of a sequence diagram lie on top of the dashed lines.
+ */
+export function drawnUnderConnectors(type: string): boolean {
+  return type === "frame" || type === "lifeline";
+}
+
+/** Inner padding of a markdown note; render/node-types.ts draws with it and layouts size notes with it. */
+export const NOTE_PAD_X = 12;
+export const NOTE_PAD_Y = 10;
+/** The folded corner of a note. */
+export const NOTE_FOLD = 12;
+
 /** Height of a lifeline's head box; messages attach to the line below it. */
 export const LIFELINE_HEAD = 36;
 

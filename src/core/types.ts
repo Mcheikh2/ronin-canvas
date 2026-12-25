@@ -50,7 +50,7 @@ export type NodeData = Readonly<Record<string, unknown>>;
 
 export interface CanvasNode {
   readonly id: Id;
-  /** Registered node type, e.g. "box", "note", "code", "frame", or a plugin's "ronin.service-status". */
+  /** Registered node type, e.g. "box", "note", "code", "frame", or a plugin's "example.service-status". */
   readonly type: string;
   readonly layer: Id;
   readonly x: number;

@@ -42,7 +42,11 @@ export function makeSnap(ctx: CanvasRenderingContext2D, zoom: number, dpr: numbe
 }
 
 export function makeEnv(ctx: CanvasRenderingContext2D, zoom: number, dpr: number, m: Measurer, layouts: LayoutCache, assets: AssetCache, assetOf: (id: string) => Asset | undefined, exporting: boolean): DrawEnv {
-  let currentFont = "";
+  // Setting ctx.font parses a CSS font, so it is skipped when the font is already set. ctx.restore() can
+  // bring back an older font behind our back, so the skip also checks the context still holds the font
+  // this function last set (read back in the browser's own spelling).
+  let wanted = "";
+  let held = "";
   return {
     ctx,
     zoom,
@@ -56,10 +60,10 @@ export function makeEnv(ctx: CanvasRenderingContext2D, zoom: number, dpr: number
     line: (px) => (px * Math.max(1, zoom)) / zoom,
     setFont(f) {
       const css = cssFont(f);
-      if (css !== currentFont) {
-        ctx.font = css;
-        currentFont = css;
-      }
+      if (css === wanted && ctx.font === held) return;
+      ctx.font = css;
+      wanted = css;
+      held = ctx.font;
     },
   };
 }

@@ -2,10 +2,11 @@
 // lifelines, messages become straight connectors fixed to the lifelines at their row, notes become note
 // nodes and loop / alt / opt / par / critical / break / rect blocks become frames (one per section).
 
-import { attachRect, LIFELINE_HEAD } from "../builtin-specs.ts";
+import { attachRect, LIFELINE_HEAD, NOTE_FOLD, NOTE_PAD_X, NOTE_PAD_Y } from "../builtin-specs.ts";
 import { makeEdge, makeNode } from "../document.ts";
 import { EDGE_LABEL_FONT, measureLabel } from "../text/label.ts";
 import { flowText } from "../text/layout.ts";
+import { layoutMarkdown } from "../text/markdown.ts";
 import type { Measurer } from "../text/measure.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Fragment, LineStyle, Marker } from "../types.ts";
 import { decodeLabel, MAX_SOURCE_CHARS, MermaidError, type MermaidWarning } from "./common.ts";
@@ -180,7 +181,9 @@ export function parseSequence(source: string): SequenceGraph {
 
 const LAYER = "layer-import";
 const ROW = 44;
-const NOTE_PAD = 10;
+const NOTE_TEXT_MAX = 220;
+/** Space between a note and the lifeline it is beside, and between a note and the next lifeline. */
+const NOTE_GAP = 14;
 
 function textBlock(text: string, m: Measurer, maxWidth: number): { w: number; h: number } {
   if (!text) return { w: 0, h: 0 };
@@ -190,12 +193,39 @@ function textBlock(text: string, m: Measurer, maxWidth: number): { w: number; h:
   return { w: Math.ceil(w), h: Math.ceil(r.bottom) };
 }
 
+/** The size of a note node that shows `text` without cutting it, laid out as the note type lays it out. */
+function noteSize(text: string, m: Measurer): { w: number; h: number } {
+  const wide = layoutMarkdown(text, NOTE_TEXT_MAX, m);
+  const textW = Math.min(NOTE_TEXT_MAX, Math.ceil(wide.width) + 2);
+  const lay = layoutMarkdown(text, textW, m);
+  return {
+    w: Math.max(80, Math.ceil((textW + 2 * NOTE_PAD_X + NOTE_FOLD / 2) / 4) * 4),
+    h: Math.max(40, Math.ceil((lay.height + 2 * NOTE_PAD_Y + 2) / 4) * 4),
+  };
+}
+
 export function layoutSequence(graph: SequenceGraph, m: Measurer): { fragment: Fragment; bounds: Bounds } {
   const parts = graph.participants;
   const index = new Map(parts.map((p, i) => [p.id, i]));
   const widths = parts.map((p) => Math.max(120, Math.ceil((measureLabel(p.label, m, 220).w + 32) / 4) * 4));
   // Column gaps: wide enough for the heads and for the longest label of a message between neighbours.
   const gaps = parts.map((_, i) => (i === 0 ? 0 : Math.max(widths[i - 1]! / 2 + widths[i]! / 2 + 40, 180)));
+  const noteSizes = new Map<SeqItem, { w: number; h: number }>();
+  const widen = (i: number, need: number) => {
+    if (i > 0 && i < parts.length) gaps[i] = Math.max(gaps[i]!, need);
+  };
+  for (const item of graph.items) {
+    if (item.kind !== "note") continue;
+    const size = noteSize(item.text, m);
+    noteSizes.set(item, size);
+    const at = index.get(item.actors[0]!)!;
+    if (item.placement === "right") widen(at + 1, NOTE_GAP + size.w + NOTE_GAP);
+    else if (item.placement === "left") widen(at, NOTE_GAP + size.w + NOTE_GAP);
+    else if (item.actors.length === 1) {
+      widen(at, size.w / 2 + NOTE_GAP);
+      widen(at + 1, size.w / 2 + NOTE_GAP);
+    }
+  }
   let number = 0;
   for (const item of graph.items) {
     if (item.kind !== "message") continue;
@@ -223,7 +253,7 @@ export function layoutSequence(graph: SequenceGraph, m: Measurer): { fragment: F
   // Rows.
   let y = LIFELINE_HEAD + 28;
   number = 0;
-  interface Pending { block: string; text: string; top: number; lo: number; hi: number }
+  interface Pending { block: string; text: string; top: number; lo: number; hi: number; group: number[] }
   const stack: Pending[] = [];
   const frames: Array<{ x: number; y: number; w: number; h: number; text: string; depth: number }> = [];
   const messages: Array<{ from: number; to: number; y: number; y2: number; text: string; item: Extract<SeqItem, { kind: "message" }> }> = [];
@@ -239,7 +269,18 @@ export function layoutSequence(graph: SequenceGraph, m: Measurer): { fragment: F
     const hi = p.hi === -Infinity ? parts.length - 1 : p.hi;
     const left = cx[lo]! - Math.max(widths[lo]! / 2, 60) - 8 + stack.length * 6;
     const right = cx[hi]! + Math.max(widths[hi]! / 2, 60) + 8 - stack.length * 6;
+    p.group.push(frames.length);
     frames.push({ x: left, y: p.top, w: Math.max(80, right - left), h: Math.max(40, bottom - p.top), text: p.text, depth: stack.length });
+  };
+  // The sections of one block (alt / else, par / and, critical / option) share their left and right edges.
+  const align = (group: number[]) => {
+    const fs = group.map((g) => frames[g]!);
+    const left = Math.min(...fs.map((f) => f.x));
+    const right = Math.max(...fs.map((f) => f.x + f.w));
+    for (const f of fs) {
+      f.x = left;
+      f.w = right - left;
+    }
   };
   for (const item of graph.items) {
     if (item.kind === "message") {
@@ -262,37 +303,35 @@ export function layoutSequence(graph: SequenceGraph, m: Measurer): { fragment: F
     } else if (item.kind === "note") {
       const idx = item.actors.map((id) => index.get(id)!);
       idx.forEach(touch);
-      const tb = textBlock(item.text, m, 220);
-      const w = Math.max(100, tb.w + 2 * NOTE_PAD + 4);
-      const h = Math.max(32, tb.h + 2 * NOTE_PAD);
+      const { w, h } = noteSizes.get(item) ?? noteSize(item.text, m);
       let nx: number;
       let nw = w;
-      if (item.placement === "left") nx = cx[idx[0]!]! - 14 - w;
-      else if (item.placement === "right") nx = cx[idx[0]!]! + 14;
+      if (item.placement === "left") nx = cx[idx[0]!]! - NOTE_GAP - w;
+      else if (item.placement === "right") nx = cx[idx[0]!]! + NOTE_GAP;
       else {
         const lo = Math.min(...idx);
         const hi = Math.max(...idx);
-        if (lo === hi) nx = cx[lo]! - w / 2;
-        else {
-          nx = cx[lo]! - 30;
-          nw = Math.max(w, cx[hi]! - cx[lo]! + 60);
-        }
+        nw = lo === hi ? w : Math.max(w, cx[hi]! - cx[lo]! + 60);
+        nx = (cx[lo]! + cx[hi]!) / 2 - nw / 2;
       }
       notes.push({ x: nx, y: y - 12, w: nw, h, text: item.text });
       y += h + 16;
     } else if (item.kind === "open") {
-      stack.push({ block: item.block, text: blockTitle(item.block, item.text), top: y - 22, lo: Infinity, hi: -Infinity });
+      stack.push({ block: item.block, text: blockTitle(item.block, item.text), top: y - 22, lo: Infinity, hi: -Infinity, group: [] });
       y += 30;
     } else if (item.kind === "section") {
       const top = stack.pop();
       if (top) {
         closeFrame(top, y - 14);
-        stack.push({ block: top.block, text: blockTitle(item.block, item.text), top: y - 14, lo: top.lo, hi: top.hi });
+        stack.push({ block: top.block, text: blockTitle(item.block, item.text), top: y - 14, lo: top.lo, hi: top.hi, group: top.group });
       }
       y += 26;
     } else if (item.kind === "close") {
       const top = stack.pop();
-      if (top) closeFrame(top, y - 6);
+      if (top) {
+        closeFrame(top, y - 6);
+        align(top.group);
+      }
       y += 18;
     }
   }

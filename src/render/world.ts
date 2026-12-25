@@ -5,13 +5,15 @@
 // nodes, one stroke for all connectors) without text; above it, nodes smaller than SMALL_PX on screen are
 // batched the same way, and the rest are drawn in full by their node type.
 
+import { drawnUnderConnectors } from "../core/builtin-specs.ts";
 import type { NodeTypeRegistry } from "../core/registry.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Id } from "../core/types.ts";
-import { drawEdge, EdgeBatch } from "./edges.ts";
+import type { Route } from "../core/routing.ts";
+import { drawEdge, EdgeBatch, labelAnchor } from "./edges.ts";
 import type { DrawEnv } from "./draw-env.ts";
 import { unknownType, type NodeTypeDefinition } from "./node-types.ts";
 import type { Scene } from "./scene.ts";
-import { PALETTE } from "./theme.ts";
+import { PALETTE, underFrames } from "./theme.ts";
 
 export const FAR_ZOOM = 0.2;
 const SMALL_PX = 7;
@@ -22,6 +24,8 @@ export interface WorldDrawOptions {
   routeBudgetMs: number;
   /** Treat as far zoom (batched outlines only). */
   far: boolean;
+  /** Colour of the sheet under the drawing (#rrggbb); connector labels are boxed in it. Default: vellum. */
+  sheet?: string;
 }
 
 export interface WorldDrawStats {
@@ -98,6 +102,23 @@ class Batch {
   }
 }
 
+/**
+ * The colour under a connector's label: `sheet` lightened by each paper-filled frame drawn below the label
+ * (in the connector's layer or a lower one).
+ */
+export function labelGround(scene: Scene, edge: CanvasEdge, route: Route, sheet: string, hidden?: ReadonlySet<Id>): string {
+  if (!edge.label) return sheet;
+  const p = labelAnchor(route);
+  const rank = scene.layerRank(edge.layer);
+  let count = 0;
+  for (const f of scene.nodesIn({ minX: p.x, minY: p.y, maxX: p.x, maxY: p.y })) {
+    if (f.type !== "frame" || f.style.fill !== "paper" || hidden?.has(f.id) || !scene.isLayerVisible(f.layer)) continue;
+    if (scene.layerRank(f.layer) > rank) continue;
+    if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) count++;
+  }
+  return underFrames(sheet, count);
+}
+
 export function drawWorld(scene: Scene, types: NodeTypeRegistry<NodeTypeDefinition>, env: DrawEnv, bounds: Bounds, opts: WorldDrawOptions): WorldDrawStats {
   const { ctx, zoom } = env;
   const hidden = opts.hidden;
@@ -158,8 +179,8 @@ export function drawWorld(scene: Scene, types: NodeTypeRegistry<NodeTypeDefiniti
     if (bucket.length === 0 && edgeBuckets[li]!.length === 0) continue;
     scene.sortNodes(bucket);
     let i = 0;
-    // Frames first.
-    for (; i < bucket.length && bucket[i]!.type === "frame"; i++) {
+    // Frames and lifelines first, below the connectors.
+    for (; i < bucket.length && drawnUnderConnectors(bucket[i]!.type); i++) {
       const f = bucket[i]!;
       if (Math.min(f.w, f.h) * zoom < SMALL_PX) batch.add(f, zoom);
       else typeOf(types, f.type).draw(f, env);
@@ -189,7 +210,7 @@ export function drawWorld(scene: Scene, types: NodeTypeRegistry<NodeTypeDefiniti
         }
       }
       if (edgeBatch) edgeBatch.add(env, e, route);
-      else drawEdge(env, e, route);
+      else drawEdge(env, e, route, PALETTE.ink, 0, true, labelGround(scene, e, route, opts.sheet ?? PALETTE.vellum, hidden));
       stats.edges++;
     }
     edgeBatch?.flush(env);

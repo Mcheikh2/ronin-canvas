@@ -3,7 +3,7 @@
 // the world regions that must be redrawn.
 
 import { expandBounds, rectBounds, unionBounds } from "../core/geometry.ts";
-import { attachRect } from "../core/builtin-specs.ts";
+import { attachRect, drawnUnderConnectors } from "../core/builtin-specs.ts";
 import type { NodeTypeRegistry, NodeTypeSpec } from "../core/registry.ts";
 import { chooseSides, routeEdge, ROUTE_MARGIN, type Route } from "../core/routing.ts";
 import { isShapeKind, type ShapeKind } from "../core/shapes.ts";
@@ -343,8 +343,8 @@ export class Scene {
       const la = this.layerRank(a.layer);
       const lb = this.layerRank(b.layer);
       if (la !== lb) return la - lb;
-      const fa = a.type === "frame" ? 0 : 1;
-      const fb = b.type === "frame" ? 0 : 1;
+      const fa = drawnUnderConnectors(a.type) ? 0 : 1;
+      const fb = drawnUnderConnectors(b.type) ? 0 : 1;
       if (fa !== fb) return fa - fb;
       return a.z - b.z;
     });
