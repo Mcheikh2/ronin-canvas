@@ -193,6 +193,37 @@ describe("accessibility", () => {
       assertClean(s);
     });
   });
+
+  it("presses a focused button with Enter even with a node selected; on the canvas Enter still edits the label", async () => {
+    await session(browser, {}, async (s) => {
+      const { page } = s;
+      const p = await hostPoint(page, 160, 140);
+      await page.mouse.dblclick(p.x, p.y);
+      await page.keyboard.type("Selected");
+      await page.keyboard.press("Enter");
+      assert.equal(await inApp(page, (app) => app.selection.nodes.length), 1);
+      const editing = () => inApp(page, (app) => app.editor.active);
+      // Enter on the focused "?" button opens the shortcut list, not the label editor (review, wave 2).
+      await page.getByRole("button", { name: "Keyboard shortcuts" }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("dialog.help-dialog[open]", { timeout: 2000 });
+      assert.equal(await editing(), false);
+      await page.keyboard.press("Escape");
+      // Enter on the focused Export button opens the export dialog.
+      await page.getByRole("button", { name: "Export", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("dialog.export-dialog[open]", { timeout: 2000 });
+      assert.equal(await editing(), false);
+      await page.keyboard.press("Escape");
+      // Closing a dialog gives the focus back to the canvas, where Enter edits the selected node's label.
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "canvas");
+      await page.keyboard.press("Enter");
+      assert.equal(await editing(), true);
+      await page.keyboard.press("Escape");
+      assert.equal(await inApp(page, (app) => [...app.store.nodes.values()][0].text), "Selected");
+      assertClean(s);
+    });
+  });
 });
 
 describe("persistence", () => {

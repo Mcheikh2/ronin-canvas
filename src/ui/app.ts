@@ -66,6 +66,11 @@ export const TOOLS: ReadonlyArray<{ id: ToolId; label: string; key: string; icon
   { id: "lifeline", label: "Lifeline", key: "L", icon: "lifeline", hint: "Click to place a sequence-diagram lifeline." },
 ];
 
+/** The keys that press a focused control (see App.controlOwnsKey). */
+const ACTIVATION_KEYS: ReadonlySet<string> = new Set(["Enter", " "]);
+/** Elements that a focused Enter or Space presses. */
+const FOCUSABLE_CONTROL = "button, a[href], summary, [role='button'], [role='radio'], [role='checkbox'], [role='switch'], [role='tab'], [role='menuitem'], [role='option']";
+
 export interface AppOptions {
   types: NodeTypeRegistry<NodeTypeDefinition>;
   measurer: Measurer;
@@ -606,6 +611,18 @@ export class App {
     return t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable;
   }
 
+  /**
+   * True when the key presses a focused control other than the canvas (a toolbar or panel button, a link):
+   * Enter and Space must press the button, not edit the selected node's label. Enter edits the label when
+   * the canvas has the focus, or nothing has. The other shortcuts (arrows, Delete) stay global.
+   */
+  controlOwnsKey(e: KeyboardEvent): boolean {
+    if (!ACTIVATION_KEYS.has(e.key)) return false;
+    const t = e.target;
+    if (!(t instanceof Element) || t === this.host || t === document.body || t === document.documentElement) return false;
+    return t.closest(FOCUSABLE_CONTROL) !== null;
+  }
+
   // ---- keyboard -------------------------------------------------------------------------------------
 
   private bindKeys(): void {
@@ -615,6 +632,7 @@ export class App {
       // Global shortcuts that work everywhere except inside text fields.
       if (this.isTyping(e) && !(mod && (e.key === "s" || e.key === "o"))) return;
       if (this.shell.anyDialogOpen()) return;
+      if (!mod && this.controlOwnsKey(e)) return;
       const k = e.key;
       const handled = this.handleKey(e, k, mod);
       if (handled) e.preventDefault();
