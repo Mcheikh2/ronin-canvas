@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-single/
+.scratch/
+.vite/
+coverage/
+*.log
+.godot-home/
+tests/e2e/.downloads/
+tests/perf/.profile/
