@@ -226,6 +226,25 @@ describe("accessibility", () => {
   });
 });
 
+/** Writes a record straight into the app's IndexedDB store, as another build or a damaged disk would. */
+function putRecord(page, key, record) {
+  return page.evaluate(({ key, record }) => new Promise((resolve, reject) => {
+    const r = indexedDB.open("ronin-canvas", 1);
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction("drawings", "readwrite");
+      tx.objectStore("drawings").put(record, key);
+      tx.oncomplete = () => {
+        r.result.close();
+        resolve();
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), { key, record });
+}
+
+const storedJson = (page, key) => page.evaluate(async (k) => (await window.roninCanvas.app.autosave.read(k))?.json ?? null, key);
+
 describe("persistence", () => {
   it("autosaves to IndexedDB, survives a reload, and saves and opens a file", async () => {
     await session(browser, {}, async (s) => {
@@ -283,6 +302,58 @@ describe("persistence", () => {
       await page.getByRole("button", { name: "Dismiss message" }).click();
     }
     assertClean(s);
+    });
+  });
+
+  it("Previous leaves both autosaves as they are when the previous one cannot be read", async () => {
+    await session(browser, {}, async (s) => {
+      const { page } = s;
+      const p = await hostPoint(page, 160, 140);
+      await page.mouse.dblclick(p.x, p.y);
+      await page.keyboard.type("Open now");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelector(".st-save")?.textContent?.startsWith("Saved in this browser"), null, { timeout: 5000 });
+      await putRecord(page, "previous", { json: "{broken", title: "Damaged", savedAt: new Date().toISOString() });
+      const current = await storedJson(page, "current");
+      assert.match(current, /Open now/);
+      await page.getByRole("button", { name: "Restore the previous drawing" }).click();
+      await page.waitForFunction(() => document.querySelector(".notice:not([hidden])")?.textContent?.includes("could not be read"), null, { timeout: 5000 });
+      // Before the review fix (wave 2) the records were swapped first, so "{broken" became current and the
+      // next New or Open archived it over the only stored copy of the open drawing.
+      assert.equal(await storedJson(page, "current"), current);
+      assert.equal(await storedJson(page, "previous"), "{broken");
+      assert.equal(await inApp(page, (app) => [...app.store.nodes.values()].map((n) => n.text).join()), "Open now");
+      assert.match(await noticeText(page), /The previous drawing could not be read \(.+\)\. Nothing was changed\./);
+      assertClean(s);
+    });
+  });
+
+  it("keeps an autosave written by a newer version: the tab says so, does not autosave and never writes over it", async () => {
+    await session(browser, {}, async (s) => {
+      const { page } = s;
+      assert.equal(await page.locator(".st-save").textContent(), "", "nothing waits to be autosaved");
+      const newer = JSON.stringify({ format: "ronin-canvas", version: 2, meta: { title: "From a newer build" }, layers: [], nodes: [], edges: [] });
+      await putRecord(page, "current", { json: newer, title: "From a newer build", savedAt: new Date().toISOString() });
+      await page.reload();
+      await page.waitForSelector("html[data-ready]");
+      const startNotice = await noticeText(page);
+      const startState = await page.locator(".st-save").textContent();
+      // Edits, New and Previous leave the stored drawing alone. Before the review fix (wave 2) the first edit
+      // was autosaved over it.
+      const p = await hostPoint(page, 160, 140);
+      await page.mouse.dblclick(p.x, p.y);
+      await page.keyboard.type("Not written over it");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: "New drawing" }).click();
+      await page.getByRole("button", { name: "Restore the previous drawing" }).click();
+      const previousNotice = await noticeText(page);
+      await page.waitForTimeout(1500); // the autosave delay is 800 ms
+      assert.equal(await storedJson(page, "current"), newer);
+      assert.equal(await storedJson(page, "previous"), null);
+      assert.match(startNotice, /written by a newer Ronin Canvas \(format version 2\).+It is kept as it is: this tab does not autosave/);
+      assert.equal(startState, "Autosave off");
+      assert.match(previousNotice, /This tab does not autosave/);
+      assertClean(s);
     });
   });
 });

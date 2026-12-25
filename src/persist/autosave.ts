@@ -78,6 +78,18 @@ export class Autosave {
     this.onState(s);
   }
 
+  /**
+   * Stops this tab from writing for the rest of its life, for example because the stored drawing was written
+   * by a newer build: it cannot be read here, but it is not damaged and must not be overwritten.
+   */
+  suspend(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.pendingJson = null;
+    this.readOnly = true;
+    this.setState("off");
+  }
+
   async read(key: "current" | "previous"): Promise<SavedDrawing | null> {
     if (!this.db) return null;
     const tx = this.db.transaction(STORE, "readonly");

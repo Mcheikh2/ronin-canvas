@@ -51,6 +51,15 @@ export class DocumentError extends Error {
   }
 }
 
+/** A file (or autosave) written by a newer build: it is not damaged, so it must never be overwritten. */
+export class NewerVersionError extends DocumentError {
+  readonly version: number;
+  constructor(version: number) {
+    super("", `this file was written by a newer Ronin Canvas (format version ${version}); this build reads versions up to ${FORMAT_VERSION}. Nothing was changed.`);
+    this.version = version;
+  }
+}
+
 export interface FileV1 {
   format: typeof FORMAT;
   version: 1;
@@ -154,9 +163,7 @@ export function validateDocument(input: unknown, types: TypeLookup): LoadResult 
   if (file["format"] !== FORMAT) throw new DocumentError("", 'this is not a Ronin Canvas file (no "format": "ronin-canvas")');
   const version = file["version"];
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) throw new DocumentError("version", "must be a whole number from 1");
-  if (version > FORMAT_VERSION) {
-    throw new DocumentError("", `this file was written by a newer Ronin Canvas (format version ${version}); this build reads versions up to ${FORMAT_VERSION}. Nothing was changed.`);
-  }
+  if (version > FORMAT_VERSION) throw new NewerVersionError(version);
   for (let v = version; v < FORMAT_VERSION; v++) {
     const step = MIGRATIONS[v];
     if (!step) throw new DocumentError("version", `no upgrade from version ${v}`);

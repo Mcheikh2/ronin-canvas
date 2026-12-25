@@ -29,7 +29,7 @@ import { expandBounds, rectBounds, unionBounds } from "../core/geometry.ts";
 import { newId } from "../core/ids.ts";
 import { importMermaid, MermaidError, type MermaidImport } from "../core/mermaid/index.ts";
 import { DataError, type NodeTypeRegistry } from "../core/registry.ts";
-import { DocumentError, FILE_EXTENSION, LIMITS, parseDocument, stringify } from "../core/schema.ts";
+import { FILE_EXTENSION, LIMITS, NewerVersionError, parseDocument, stringify, type LoadResult } from "../core/schema.ts";
 import { StoreError, type ChangeSet, type ChangeSource, DocStore } from "../core/store.ts";
 import type { Measurer } from "../core/text/measure.ts";
 import type { Asset, Bounds, CanvasNode, DocMeta, Fragment, Id, Point, Rect, RouteKind, Side } from "../core/types.ts";
@@ -70,6 +70,11 @@ export const TOOLS: ReadonlyArray<{ id: ToolId; label: string; key: string; icon
 const ACTIVATION_KEYS: ReadonlySet<string> = new Set(["Enter", " "]);
 /** Elements that a focused Enter or Space presses. */
 const FOCUSABLE_CONTROL = "button, a[href], summary, [role='button'], [role='radio'], [role='checkbox'], [role='switch'], [role='tab'], [role='menuitem'], [role='option']";
+
+/** An error's message as a clause for a notice: no final full stop, and the validator's own "Nothing was changed." left to the caller. */
+function reason(err: unknown): string {
+  return (err instanceof Error ? err.message : String(err)).replace(/\s*Nothing was changed\.$/, "").replace(/\.$/, "");
+}
 
 export interface AppOptions {
   types: NodeTypeRegistry<NodeTypeDefinition>;
@@ -159,6 +164,9 @@ export class App {
       try {
         this.loadText(cur.json, "autosave");
       } catch (err) {
+        // A drawing written by a newer build is not damaged: this tab must never autosave over it.
+        const newer = err instanceof NewerVersionError ? err : null;
+        if (newer) this.autosave.suspend();
         const prev = await this.autosave.read("previous").catch(() => null);
         let restored = false;
         if (prev) {
@@ -169,7 +177,11 @@ export class App {
             /* both damaged */
           }
         }
-        this.notice(`The autosaved drawing could not be read (${(err as Error).message}). ${restored ? "The previous autosave was opened instead." : "A new drawing was started."}`, "error");
+        if (newer) {
+          this.notice(`The drawing autosaved in this browser was written by a newer Ronin Canvas (format version ${newer.version}), which this build cannot read. It is kept as it is: this tab does not autosave. ${restored ? "The previous autosave is shown instead. " : ""}Save your work here to a file.`, "error");
+        } else {
+          this.notice(`The autosaved drawing could not be read (${(err as Error).message}). ${restored ? "The previous autosave was opened instead." : "A new drawing was started."}`, "error");
+        }
       }
     }
     this.fitToContent();
@@ -962,8 +974,7 @@ export class App {
     try {
       loaded = parseDocument(text, this.types);
     } catch (err) {
-      const msg = err instanceof DocumentError ? err.message : (err as Error).message;
-      this.notice(`${origin} was not opened: ${msg}. The open drawing was not changed.`, "error");
+      this.notice(`${origin} was not opened: ${reason(err)}. The open drawing was not changed.`, "error");
       return false;
     }
     if (this.autosaveEnabled) await this.autosave.archiveCurrent().catch(() => undefined);
@@ -995,19 +1006,36 @@ export class App {
   }
 
   async restorePrevious(): Promise<void> {
-    const prev = this.autosaveEnabled ? await this.autosave.swapPrevious() : null;
+    if (this.autosaveEnabled && this.autosave.readOnly) {
+      this.notice("This tab does not autosave, so it cannot swap drawings in this browser's storage.", "error");
+      return;
+    }
+    const prev = this.autosaveEnabled ? await this.autosave.read("previous").catch(() => null) : null;
     if (!prev) {
       this.notice("There is no previous drawing in this browser.");
       return;
     }
+    // Read it before swapping: a record this build cannot read must never become "current", where the next
+    // New or Open would archive it over the only copy of the drawing that is open now.
+    let loaded: LoadResult;
     try {
-      this.selection.clear();
-      this.loadText(prev.json, "previous drawing");
-      this.fitToContent();
-      this.notice(`Restored "${prev.title}" (saved ${prev.savedAt.slice(0, 16).replace("T", " ")}). The drawing it replaced is now the previous one.`);
+      loaded = parseDocument(prev.json, this.types);
     } catch (err) {
-      this.notice(`The previous drawing could not be read: ${(err as Error).message}`, "error");
+      this.notice(`The previous drawing could not be read (${reason(err)}). Nothing was changed.`, "error");
+      return;
     }
+    if (!(await this.autosave.swapPrevious())) {
+      this.notice("There is no previous drawing in this browser.");
+      return;
+    }
+    this.editor.close(false);
+    this.selection.clear();
+    this.store.replaceAll(loaded.snapshot);
+    this.activeLayer = this.store.layers[this.store.layers.length - 1]!.id;
+    this.fitToContent();
+    const saved = typeof prev.savedAt === "string" ? ` (saved ${prev.savedAt.slice(0, 16).replace("T", " ")})` : "";
+    const repairs = loaded.warnings.length ? ` It opened with repairs: ${loaded.warnings.slice(0, 3).join("; ")}.` : "";
+    this.notice(`Restored "${loaded.snapshot.meta.title}"${saved}. The drawing it replaced is now the previous one.${repairs}`, repairs ? "error" : "info");
   }
 
   saveFile(): void {

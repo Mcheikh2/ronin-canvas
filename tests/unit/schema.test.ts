@@ -4,7 +4,7 @@ import { BUILTIN_SPECS } from "../../src/core/builtin-specs.ts";
 import { addEdge, addNode, groupNodes } from "../../src/core/commands.ts";
 import { createEmptyDocument } from "../../src/core/document.ts";
 import { NodeTypeRegistry } from "../../src/core/registry.ts";
-import { DocumentError, FORMAT_VERSION, MIGRATIONS, parseDocument, serialize, stringify, validateDocument } from "../../src/core/schema.ts";
+import { DocumentError, FORMAT_VERSION, MIGRATIONS, NewerVersionError, parseDocument, serialize, stringify, validateDocument } from "../../src/core/schema.ts";
 import { DocStore } from "../../src/core/store.ts";
 
 const registry = new NodeTypeRegistry();
@@ -70,6 +70,9 @@ describe("file format", () => {
     const f = file();
     f["version"] = FORMAT_VERSION + 1;
     assert.throws(() => validateDocument(f, registry), (e: unknown) => e instanceof DocumentError && /newer Ronin Canvas.*Nothing was changed/.test(e.message));
+    // Its own type, so the app can tell a newer autosave (keep it, never overwrite) from a damaged one.
+    assert.throws(() => validateDocument(f, registry), (e: unknown) => e instanceof NewerVersionError && e.version === FORMAT_VERSION + 1);
+    assert.throws(() => parseDocument("{broken", registry), (e: unknown) => e instanceof DocumentError && !(e instanceof NewerVersionError));
   });
 
   it("refuses version numbers that are not whole numbers from 1 (version 1 is the first format)", () => {
