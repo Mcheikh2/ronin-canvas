@@ -112,7 +112,7 @@ describe("file format", () => {
     assert.ok(warnings.some((w) => /frame "ghost" is missing/.test(w)));
     assert.ok(warnings.some((w) => /group "ghost-group" is missing/.test(w)));
     assert.ok(warnings.some((w) => /connector was removed/.test(w)));
-    assert.equal(snapshot.edges.length, 1);
+    assert.equal([...snapshot.edges].length, 1);
   });
 
   it("cuts frame loops and parents that are not frames", () => {
