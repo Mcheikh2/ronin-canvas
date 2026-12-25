@@ -94,6 +94,8 @@ export class App {
   private keyboardFocus: Id | null = null;
   private keyboardMode = false;
   private clipboard: Fragment | null = null;
+  /** The plain text written with `clipboard`, to tell this page's copy from text copied elsewhere later. */
+  private clipboardText = "";
   private lastFrame: FrameStats | null = null;
   private autosaveEnabled = false;
 
@@ -814,20 +816,25 @@ export class App {
 
   private bindClipboard(): void {
     const MIME = "application/x-ronin-canvas";
+    // Writes the selection to the clipboard: the fragment as JSON, and its labels as plain text.
+    const put = (e: ClipboardEvent): Fragment => {
+      const frag = extractFragment(this.store, this.selection.nodes);
+      const plain = frag.nodes.map((n) => n.text).filter(Boolean).join("\n");
+      this.clipboard = frag;
+      this.clipboardText = plain.trim();
+      e.clipboardData?.setData(MIME, JSON.stringify(frag));
+      e.clipboardData?.setData("text/plain", plain);
+      e.preventDefault();
+      return frag;
+    };
     document.addEventListener("copy", (e) => {
       if (this.isTyping(e) || this.selection.nodes.length === 0) return;
-      const frag = extractFragment(this.store, this.selection.nodes);
-      this.clipboard = frag;
-      e.clipboardData?.setData(MIME, JSON.stringify(frag));
-      e.clipboardData?.setData("text/plain", frag.nodes.map((n) => n.text).filter(Boolean).join("\n"));
-      e.preventDefault();
+      const frag = put(e);
       this.announce(`Copied ${frag.nodes.length} node${frag.nodes.length > 1 ? "s" : ""}`);
     });
     document.addEventListener("cut", (e) => {
       if (this.isTyping(e) || this.selection.nodes.length === 0) return;
-      this.clipboard = extractFragment(this.store, this.selection.nodes);
-      e.clipboardData?.setData(MIME, JSON.stringify(this.clipboard));
-      e.preventDefault();
+      put(e);
       this.deleteSelection();
     });
     document.addEventListener("paste", (e) => {
@@ -841,6 +848,7 @@ export class App {
       }
       let frag: Fragment | null = null;
       const raw = data?.getData(MIME);
+      const text = data?.getData("text/plain")?.trim() ?? "";
       if (raw) {
         try {
           frag = this.fragmentFromClipboard(raw);
@@ -848,9 +856,11 @@ export class App {
           this.notice(`Paste refused: ${(err as Error).message}`, "error");
           return;
         }
-      } else if (this.clipboard) frag = this.clipboard;
-      else {
-        const text = data?.getData("text/plain")?.trim();
+      } else if (this.clipboard && (text === "" || text === this.clipboardText)) {
+        // This page's own copy, for browsers that drop the custom type. Text copied in another program
+        // since then is newer: it is pasted below as text, or imported when it is Mermaid.
+        frag = this.clipboard;
+      } else {
         if (text && /^(flowchart|graph|sequenceDiagram)\b/.test(text)) {
           e.preventDefault();
           this.insertMermaid(text);
