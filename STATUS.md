@@ -1,25 +1,77 @@
 # Ronin Canvas — status
 
-Updated 2026-12-25. Status: **incomplete** (work started today).
+Updated 2026-12-25. Version 0.1.0. Status: **usable**, in Google Chrome on Windows (the only browser
+and system it was tested on).
 
-## Plan
+Everything the brief asks for is built and exercised by a test, a script or a capture: diagrams with
+nodes, frames, groups and layers; connectors routed around nodes; markdown notes, code blocks and images
+drawn by the app's own renderer; pan, zoom and an overview; undo and redo; IndexedDB autosave and
+versioned JSON files; Mermaid import (flowcharts and sequence diagrams); SVG, PNG and JSON export; a
+custom node registry with an example plugin; and a renderer measured at 1,016, 10,100 and 50,529 nodes.
 
-1. Research competitors and open-source implementations (`../../research/ronin-canvas.md`).
-2. `ARCHITECTURE.md`: modules, data flow, decisions.
-3. Document model: entities, transactions, undo/redo with grouped edits, layers, groups, frames.
-4. Renderer: Canvas 2D with rbush culling, level of detail, layered canvases and dirty-region redraw;
-   a WebGL2 renderer measured against it at 10,000 nodes and 20,000 connectors.
-5. Interaction: select, move, resize, create, connect, edit text, pan and zoom, keyboard navigation.
-6. Connectors: straight, orthogonal and curved, routed around nodes.
-7. Markdown notes and code blocks drawn on the canvas (no HTML path).
-8. Minimap, layers panel, inspector, title block.
-9. Persistence: IndexedDB autosave, versioned JSON files with validation.
-10. Mermaid flowchart import (own parser, dagre layout); sequence diagrams if time allows.
-11. Exports: SVG, PNG at any scale (within the browser's canvas limit), JSON.
-12. Custom node registry and an example plugin node.
-13. Tests: unit, end to end (playwright-core + system Chrome), performance benchmark.
-14. Screenshots, documentation, open-source package, release zip.
+## Works (exercised)
+
+| Feature | Exercised by |
+| --- | --- |
+| Boxes (15 shapes), notes, code blocks, text, lifelines and frames placed by hand; labels edited in place | e2e "drawing through the UI", "tools" |
+| Frames carry their contents; nested frames; reparenting; locked layers refuse edits | unit `commands.test.ts`; e2e "tools" (a box placed in a drawn frame moves with it) |
+| Connectors: drag from a port or C for two nodes; straight, orthogonal (A*, around nodes) and curved (around nodes); labels, line styles, five end markers, reverse | unit `routing.test.ts`; e2e "drawing through the UI", "inspector" |
+| Groups (Ctrl+G), align, distribute, order | unit `commands.test.ts`; e2e (group, Align Top) |
+| Layers: add, rename, hide, lock, reorder, move items; a locked layer ignores clicks | unit; e2e "layers"; screenshot 05 |
+| Undo and redo, one step per change (typing, nudges and one field's quick changes merge) | unit `store.test.ts`; e2e "drawing through the UI", "resize, pan and zoom", "inspector", "tools" |
+| Resize with handles; wheel pan; Ctrl+wheel zoom about the pointer; 0, +, - keys | e2e "resize, pan and zoom" |
+| Overview (minimap): shows the view, click and drag move it | e2e "overview and two tabs"; screenshots 01, 03 |
+| Markdown notes, sanitised by construction (HTML shown as text, unsafe links dropped, images never loaded) | unit `text.test.ts`; e2e "never fetches ..."; screenshot 02 |
+| Code blocks highlighted by Prism (18 languages), line numbers | unit; screenshot 02 |
+| Images: PNG, JPEG, GIF or WebP picked, pasted or dropped; drawn, embedded in the file and the SVG; broken files refused | e2e "places a picked PNG ...", "copies and pastes ..." (PNGs only) |
+| Autosave to IndexedDB, reload, Previous drawing, save and open `.rcanvas.json`, damaged files refused | e2e "persistence"; unit `schema.test.ts` (random damage) |
+| Two tabs: the second does not autosave and says so; it autosaves once the first is closed | e2e "a second tab ..." |
+| Clipboard copy and paste (validated like files); text copied elsewhere later wins over the page's own copy | e2e "copies and pastes through clipboard events ..." |
+| Dropped files: drawing files, Mermaid files, images | e2e (same test) |
+| Mermaid import: flowcharts (TD, TB, LR, RL, BT; shapes; link styles; labels; subgraphs) and sequence diagrams; dagre layout; errors with line and column | unit `mermaid.test.ts`; e2e "Mermaid import"; screenshots 04, 07 |
+| Export: SVG (fonts embedded or not, title block or not, background or transparent, selection only), PNG at a chosen scale with size limits, JSON | e2e "export", "export options"; screenshot 06 |
+| Custom node registry and the example plugin `example.service-status` (fixture data, labelled as such) | unit `plugin.test.ts`; e2e "feeds the service-status node ..."; screenshot 08 |
+| Large drawings: rbush culling, level of detail, pan by shifting, dirty regions, WebGL2 overview | `npm run bench` (docs/PERFORMANCE.md); screenshots 03, 03b |
+| Accessibility: named controls, keyboard navigation of nodes, focus ring, contrast | e2e "accessibility", "edits a label in place ..."; unit `contrast.test.ts`; screenshot 09 |
+| No network: CSP `connect-src 'none'`; nothing in notes, labels or imports is fetched | e2e canary server on 127.0.0.1:47249 |
+| Single-file build runs from disk with its CSP | e2e "single-file build" |
+
+## Written but not exercised
+
+- The operating system's clipboard and drag and drop from a file manager: the tests send the browser's
+  clipboard and drop events with the data directly. Cut (Ctrl+X) shares the copy code but was not run.
+- Touch input and a real trackpad pinch (Chrome turns a pinch into Ctrl+wheel, which is tested).
+- Browsers other than Chrome 159 (Edge, Firefox, Safari) and systems other than Windows 11.
+- Device pixel ratios above 1 (high-DPI screens): every test, capture and benchmark ran at 1.
+- Screen readers: only Chrome's accessibility tree was checked.
+- The GitHub Actions workflow (`.github/workflows/ci.yml`) has never run.
+
+## Known limitations
+
+- Between 20% and about 40% zoom a full redraw can take about 20 ms (p95) on the test machine.
+- The drawing is a canvas: screen readers get node descriptions and announcements, not an outline.
+- Ports cannot be chosen from the keyboard (C connects two selected nodes).
+- Mermaid: flowcharts and sequence diagrams only; styling, click and activation statements are skipped
+  with a warning. Large charts whose subgraphs are crossed by links may be laid out flat, with frames
+  that overlap other boxes (the import says so).
+- Autosave keeps one drawing and the previous one per browser profile.
+- PNG export is limited by the browser to 16,384 pixels a side and 268 million pixels.
+
+## Run on 2026-12-25
+
+- `npm run test:all`: build ok, 123 unit tests passed, 20 end-to-end tests passed, 0 failed
+  (`tests/last-run.txt`).
+- `npm run bench` and `node tests/perf/app-metrics.mjs`: numbers and method in `docs/PERFORMANCE.md`.
+- `node scripts/licenses.mjs --check`: 77 packages in the lock file, none GPL, AGPL, LGPL or SSPL.
+- `npm run build && node scripts/screenshots.mjs`: 10 PNGs and one SVG, each opened and checked.
+- Newcomer check: a fresh `git clone` of commit fcdc55e into a git-ignored scratch folder, then
+  `npm ci` (31 packages installed, 3.0 s) and `npm run test:all` (build ok, 123 unit and 20 end-to-end
+  tests passed, 20.9 s). The clone's `dist/` and `dist-single/ronin-canvas.html` were byte-identical to
+  the working tree's build of the same commit. The scratch clone was deleted afterwards.
+- Release: `builds/ronin-canvas/` in the RONIN Labs workspace; its `BUILD.txt` names the commit, the
+  commands and the checksums.
 
 ## Next steps
 
-- Research, then scaffold the Vite + TypeScript project.
+See `ROADMAP.md`: an outline view for screen readers, WebGL2 drawing for mid-zoom frames, connectors
+from the keyboard, copy as Mermaid.

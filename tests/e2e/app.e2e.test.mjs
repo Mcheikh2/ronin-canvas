@@ -806,6 +806,25 @@ describe("images, clipboard and dropped files", () => {
     await drop("damaged.rcanvas.json", "application/json", '{"format":"ronin-canvas","version":1,"nodes":[');
     await page.waitForFunction(() => /was not opened/.test(document.querySelector(".notice")?.textContent ?? ""), null, { timeout: 5000 });
     assert.deepEqual(await texts(), ["From a dropped file"]);
+
+    // Images arrive the same way: one dropped and one pasted, both PNGs made by the page's own canvas.
+    const imageEvent = (kind) => page.evaluate(async (kind) => {
+      const c = document.createElement("canvas");
+      c.width = 24;
+      c.height = 16;
+      c.getContext("2d").fillRect(0, 0, 24, 16);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], `${kind}.png`, { type: "image/png" }));
+      if (kind === "dropped") {
+        const r = document.querySelector("#canvas").getBoundingClientRect();
+        document.querySelector("main.stage").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + 500, clientY: r.top + 300 }));
+      } else document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, kind);
+    await imageEvent("dropped");
+    await imageEvent("pasted");
+    await waitUntil(page, (app) => [...app.store.nodes.values()].filter((n) => n.type === "image").length === 2, null, { what: "dropped and pasted images" });
+    assert.deepEqual((await texts()).filter((t) => t.endsWith(".png")), ["dropped.png", "pasted.png"]);
     assertClean(s);
     });
   });
