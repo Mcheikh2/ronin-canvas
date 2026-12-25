@@ -475,7 +475,10 @@ export class App {
   }
 
   updateEdgeProps(id: Id, patch: Parameters<typeof updateEdge>[2]): void {
-    this.run(() => updateEdge(this.store, id, patch, "Edit connector", this.selOpts(undefined, `edge:${id}`)));
+    // Quick changes to the same field merge (arrowing through a list of routes is one step); a change to
+    // another field, such as the line after the route, is a step of its own.
+    const fields = Object.keys(patch).sort().join(",");
+    this.run(() => updateEdge(this.store, id, patch, "Edit connector", this.selOpts(undefined, `edge:${id}:${fields}`)));
   }
 
   updateNodeProps(id: Id, patch: Parameters<typeof updateNode>[2], label: string, mergeKey?: string): void {

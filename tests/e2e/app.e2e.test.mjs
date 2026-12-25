@@ -436,6 +436,203 @@ describe("plugins and notes", () => {
   });
 });
 
+describe("inspector", () => {
+  it("edits the title block, a connector's route, line, marker and label, reverses it, and aligns two boxes", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    // Nothing selected: the sheet inspector edits the title block.
+    const title = page.locator("#f-meta_title");
+    await title.fill("Pump station");
+    await title.press("Enter");
+    assert.equal(await inApp(page, (app) => app.store.meta.title), "Pump station");
+    // Panels and the title block are refreshed on the next animation frame.
+    await page.waitForFunction(() => document.querySelector(".title-block")?.textContent?.includes("Pump station"), null, { timeout: 5000 });
+    await page.locator("#canvas").focus(); // keys go to the drawing again, not to the title field
+
+    for (const [x, y, label] of [[160, 140, "Intake"], [560, 200, "Filter"]]) {
+      await page.keyboard.press("b");
+      const p = await hostPoint(page, x, y);
+      await page.mouse.click(p.x, p.y);
+      await page.keyboard.type(label);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+    }
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("c"); // connects the two selected boxes and selects the new connector
+    const edge = () => inApp(page, (app) => {
+      const e = [...app.store.edges.values()][0];
+      const name = (id) => app.store.nodes.get(id).text;
+      return { route: e.route, line: e.line, start: e.startMarker, end: e.endMarker, label: e.label, from: name(e.from.node), to: name(e.to.node) };
+    });
+    const e0 = await edge();
+    await page.locator("#f-edge_route").selectOption("curved");
+    await page.locator("#f-edge_line").selectOption("dashed");
+    await page.locator("#f-edge_end").selectOption("circle");
+    await page.locator("#f-edge_label").fill("raw water");
+    await page.locator("#f-edge_label").press("Enter");
+    const e1 = await edge();
+    assert.deepEqual([e1.route, e1.line, e1.end, e1.label], ["curved", "dashed", "circle", "raw water"]);
+    await page.getByRole("button", { name: "Reverse the direction" }).click();
+    const e2 = await edge();
+    assert.deepEqual([e2.from, e2.to, e2.start, e2.end], [e1.to, e1.from, e1.end, e1.start]);
+    // Undo walks back one inspector change at a time.
+    await page.keyboard.press("Control+z");
+    assert.deepEqual(await edge(), e1);
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Control+z");
+    assert.deepEqual(await edge(), e0);
+
+    // Two boxes selected: Align Top gives them the same top edge.
+    await inApp(page, (app) => app.selection.set([...app.store.nodes.keys()]));
+    await page.getByRole("button", { name: "Align Top" }).click();
+    const tops = await inApp(page, (app) => [...app.store.nodes.values()].map((n) => n.y));
+    assert.equal(new Set(tops).size, 1, `tops ${tops}`);
+    assertClean(s);
+    });
+  });
+});
+
+describe("export options", () => {
+  it("exports the selection only, with or without the title block, fonts and background, as SVG, PNG and JSON", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    for (const [x, label] of [[520, "Leave"], [160, "Keep"]]) {
+      await page.keyboard.press("b");
+      const p = await hostPoint(page, x, 140);
+      await page.mouse.click(p.x, p.y);
+      await page.keyboard.type(label);
+      await page.keyboard.press("Enter");
+    }
+    // "Keep" was placed last and is still selected.
+    assert.deepEqual(await inApp(page, (app) => app.selection.nodes.map((id) => app.store.nodes.get(id).text)), ["Keep"]);
+    const dialog = page.locator("dialog.export-dialog");
+    const open = async () => {
+      await page.keyboard.press("Control+e");
+      await dialog.waitFor({ state: "visible" });
+    };
+    const parseSvg = (text) => page.evaluate((t) => {
+      const doc = new DOMParser().parseFromString(t, "image/svg+xml");
+      const first = doc.documentElement.firstElementChild;
+      return {
+        error: doc.querySelector("parsererror")?.textContent ?? null,
+        text: doc.documentElement.textContent,
+        fonts: (doc.querySelector("style")?.textContent ?? "").includes("@font-face"),
+        titleBlock: doc.querySelector("[data-title-block]") !== null,
+        background: [...doc.documentElement.children].some((el) => el.tagName === "rect" && /^#(E2E7DF|EEF1EA)$/i.test(el.getAttribute("fill") ?? "")),
+        firstTag: first?.tagName ?? null,
+      };
+    }, text);
+
+    // Defaults: the whole drawing, title block, embedded fonts, vellum background.
+    await open();
+    const full = await parseSvg((await download(page, () => dialog.getByRole("button", { name: "Export" }).click())).text());
+    assert.equal(full.error, null);
+    assert.ok(full.text.includes("Keep") && full.text.includes("Leave"));
+    assert.deepEqual([full.fonts, full.titleBlock, full.background], [true, true, true]);
+
+    // Selection only, no title block, no fonts, transparent.
+    await open();
+    await dialog.getByLabel("Selection only").check();
+    await dialog.getByLabel("Title block").uncheck();
+    await dialog.getByLabel("Embed fonts in SVG (about 120 KB)").uncheck();
+    await dialog.locator("#ex-bg").selectOption("none");
+    const bare = await parseSvg((await download(page, () => dialog.getByRole("button", { name: "Export" }).click())).text());
+    assert.equal(bare.error, null);
+    assert.ok(bare.text.includes("Keep") && !bare.text.includes("Leave"), "only the selection");
+    assert.deepEqual([bare.fonts, bare.titleBlock, bare.background], [false, false, false]);
+
+    // PNG of the selection on a transparent background, at scale 1: the size the dialog announced, clear corners.
+    await open();
+    await dialog.getByLabel("PNG (image)").check();
+    await dialog.locator("#ex-scale").fill("1");
+    const announced = (await dialog.locator(".ex-size").textContent()).match(/([\d,]+) × ([\d,]+)/).slice(1).map((v) => Number(v.replace(/,/g, "")));
+    const png = await download(page, () => dialog.getByRole("button", { name: "Export" }).click());
+    const px = await page.evaluate(async (bytes) => {
+      const bmp = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const g = c.getContext("2d");
+      g.drawImage(bmp, 0, 0);
+      return { w: bmp.width, h: bmp.height, cornerAlpha: g.getImageData(0, 0, 1, 1).data[3] };
+    }, [...png.bytes()]);
+    assert.deepEqual([px.w, px.h], announced);
+    assert.equal(px.cornerAlpha, 0, "transparent background");
+
+    // JSON of the selection: a drawing file holding only "Keep".
+    await open();
+    await dialog.getByLabel("JSON (Ronin Canvas file)").check();
+    const json = await download(page, () => dialog.getByRole("button", { name: "Export" }).click());
+    assert.match(json.name, /-selection\.rcanvas\.json$/);
+    assert.deepEqual(JSON.parse(json.text()).nodes.map((n) => n.text), ["Keep"]);
+    assertClean(s);
+    });
+  });
+});
+
+describe("resize, pan and zoom", () => {
+  it("resizes with a handle as one undo step, pans with the wheel, and zooms with Ctrl+wheel and the keys", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    await page.keyboard.press("b");
+    const p = await hostPoint(page, 200, 160);
+    await page.mouse.click(p.x, p.y);
+    await page.keyboard.type("Resize me");
+    await page.keyboard.press("Enter");
+    const rect = () => inApp(page, (app) => {
+      const n = [...app.store.nodes.values()][0];
+      return { x: n.x, y: n.y, w: n.w, h: n.h };
+    });
+    const r0 = await rect();
+    // Drag the south-east handle of the selected box 80 px right and 40 px down (100% zoom).
+    const se = await toScreen(page, r0.x + r0.w, r0.y + r0.h);
+    await page.mouse.move(se.x, se.y);
+    await page.mouse.down();
+    await page.mouse.move(se.x + 80, se.y + 40, { steps: 6 });
+    await page.mouse.up();
+    const r1 = await rect();
+    assert.equal(r1.x, r0.x);
+    assert.equal(r1.y, r0.y);
+    assert.ok(Math.abs(r1.w - (r0.w + 80)) <= 10 && Math.abs(r1.h - (r0.h + 40)) <= 10, `resized to ${r1.w} x ${r1.h} from ${r0.w} x ${r0.h}`);
+    await page.keyboard.press("Control+z");
+    assert.deepEqual(await rect(), r0);
+    await page.keyboard.press("Escape");
+
+    const view = () => inApp(page, (app) => {
+      const v = app.renderer.view;
+      return { x: v.x, y: v.y, zoom: v.zoom };
+    });
+    const worldUnder = (pt) => inApp(page, (app, q) => {
+      const r = app.host.getBoundingClientRect();
+      const v = app.renderer.view;
+      return { x: v.x + (q.x - r.left) / v.zoom, y: v.y + (q.y - r.top) / v.zoom };
+    }, pt);
+    const c = await hostPoint(page, 600, 420);
+    await page.mouse.move(c.x, c.y);
+    const v0 = await view();
+    await page.mouse.wheel(0, 120);
+    await waitUntil(page, (app, y) => app.renderer.view.y !== y, v0.y, { what: "wheel pan" });
+    const v1 = await view();
+    assert.ok(Math.abs(v1.y - v0.y - 120 / v0.zoom) < 0.01 && v1.x === v0.x && v1.zoom === v0.zoom, `wheel pan ${JSON.stringify([v0, v1])}`);
+
+    // Ctrl+wheel zooms in about the pointer: the drawing point under it stays under it.
+    const under = await worldUnder(c);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.up("Control");
+    await waitUntil(page, (app, z) => app.renderer.view.zoom > z, v1.zoom, { what: "Ctrl+wheel zoom" });
+    const stay = await worldUnder(c);
+    assert.ok(Math.abs(stay.x - under.x) < 0.01 && Math.abs(stay.y - under.y) < 0.01, "the point under the pointer stays put");
+
+    // Keys: 0 is 100%, - zooms out by 0.8, + zooms in by 1.25.
+    await page.keyboard.press("0");
+    assert.equal((await view()).zoom, 1);
+    await page.keyboard.press("-");
+    assert.ok(Math.abs((await view()).zoom - 0.8) < 1e-9);
+    await page.keyboard.press("+");
+    assert.ok(Math.abs((await view()).zoom - 1) < 1e-9);
+    assertClean(s);
+    });
+  });
+});
+
 describe("images, clipboard and dropped files", () => {
   it("places a picked PNG as an image node that is drawn, saved and exported, and refuses a broken image", async () => {
     await session(browser, {}, async (s) => {

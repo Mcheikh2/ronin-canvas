@@ -54,7 +54,8 @@ content-addressed) and **meta** (title, drawing number, revision). Types live in
 - **Every change is a transaction.** `DocStore.transact(label, fn)` records the before and after of each
   record it touches. If `fn` throws, everything it changed is rolled back, so a failed command never
   leaves half an edit behind. A finished transaction becomes one undo step; transactions with the same
-  merge key inside one second (nudging with the arrow keys, typing in a field) merge into one step.
+  merge key inside one second (nudging with the arrow keys, typing in a field, stepping through one
+  connector field's choices) merge into one step.
 - **Commands** (`src/core/commands.ts`) are the only way the UI edits a drawing. Each is one transaction
   and keeps the rules: connectors always join existing nodes; deleting a node deletes its connectors;
   moving a frame moves what is inside it; a node dropped inside a frame becomes its child; groups have at
