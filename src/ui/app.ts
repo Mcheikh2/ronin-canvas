@@ -517,9 +517,43 @@ export class App {
     this.zoomBy(z / this.view.zoom);
   }
 
+  /** Screen rectangles (relative to the canvas) of the panels that float over the sheet. */
+  private overlayRects(): Array<{ x: number; y: number; w: number; h: number }> {
+    const host = this.shell.host.getBoundingClientRect();
+    const out = [];
+    for (const el of [this.shell.minimapWrap, this.shell.titleBlock]) {
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ x: r.left - host.left, y: r.top - host.top, w: r.width, h: r.height });
+    }
+    return out;
+  }
+
+  /** Room taken by the overview and the title block, which float over the bottom of the sheet. */
+  private overlayInsets(): { bottom: number } {
+    let top = this.view.height;
+    for (const r of this.overlayRects()) top = Math.min(top, r.y);
+    return { bottom: Math.max(0, this.view.height - top) };
+  }
+
+  /** True when a node (or a connector's box) would be drawn under a floating panel in the current view. */
+  private overlaysHideContent(): boolean {
+    for (const r of this.overlayRects()) {
+      const a = this.view.toWorld(r.x, r.y);
+      const b = this.view.toWorld(r.x + r.w, r.y + r.h);
+      const area = { minX: a.x, minY: a.y, maxX: b.x, maxY: b.y };
+      if (this.scene.nodesIn(area).length || this.scene.edgesIn(area).length) return true;
+    }
+    return false;
+  }
+
+  /** Fits the drawing in the window, using the whole sheet unless that would put content under a panel. */
   fitToContent(): void {
     const b = this.scene.contentBounds();
-    if (b) this.view.fit(b, 64, 1);
+    if (b) {
+      this.view.fit(b, 40, 1);
+      if (this.overlaysHideContent()) this.view.fit(b, 40, 1, this.overlayInsets());
+    }
     else {
       this.view.zoom = 1;
       this.view.centerOn({ x: 0, y: 0 });
@@ -530,7 +564,7 @@ export class App {
   zoomToSelection(): void {
     const b = this.renderer.boundsOf(this.selection.nodes);
     if (!b) return;
-    this.view.fit(b, 96, 2);
+    this.view.fit(b, 64, 2, this.overlayInsets());
     this.viewChanged();
   }
 

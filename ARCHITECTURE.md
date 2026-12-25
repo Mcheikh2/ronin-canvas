@@ -15,9 +15,11 @@ flowchart LR
     mermaid[mermaid<br/>lexer, parser, dagre layout]
     registry[node type registry]
   end
-  subgraph render["src/render — Canvas 2D"]
+  subgraph render["src/render — Canvas 2D and WebGL2"]
     scene[Scene<br/>rbush indexes, route cache] --> world[drawWorld<br/>culling, LOD, batching]
-    world --> renderer[Renderer<br/>3 canvases, shift, dirty regions]
+    world --> renderer[Renderer<br/>layered canvases, shift, dirty regions]
+    scene --> overview[Overview painter<br/>WebGL2 below 20% zoom]
+    overview --> renderer
     nodetypes[node types<br/>draw + SVG]
   end
   subgraph ui["src/ui — DOM"]

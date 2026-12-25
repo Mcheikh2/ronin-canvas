@@ -238,7 +238,37 @@ describe("mermaid import and layout", () => {
     const frames = r.fragment.nodes.filter((n) => n.type === "frame");
     const web = frames.find((f) => f.text.startsWith("packages/web"))!;
     const engine = frames.find((f) => f.text === "packages/engine")!;
-    assert.ok(web.x < engine.x);
+    const server = frames.find((f) => f.text === "packages/server")!;
+    assert.ok(web.x + web.w <= server.x, "web is left of server");
+    assert.ok(server.x + server.w <= engine.x, "server is left of engine");
+  });
+
+  it("lays out a subgraph no link crosses on its own, in its own direction", () => {
+    const src = "flowchart LR\n  subgraph S [Stack]\n    direction TB\n    a --> b --> c\n  end\n  x --> S";
+    const r = importMermaid(src, m);
+    const at = (t: string) => r.fragment.nodes.find((n) => n.text === t)!;
+    // TB inside: a above b above c, roughly in one column.
+    assert.ok(at("a").y < at("b").y && at("b").y < at("c").y);
+    assert.ok(Math.abs(at("a").x - at("c").x) < 8);
+    // LR outside: x is left of the frame.
+    const frame = at("Stack");
+    assert.ok(at("x").x + at("x").w <= frame.x);
+    assert.deepEqual(r.warnings, []);
+    // A link crossing the subgraph keeps the chart's direction and says why.
+    const crossed = importMermaid("flowchart LR\n  subgraph S\n    direction TB\n    a --> b\n  end\n  x --> a", m);
+    assert.match(crossed.warnings.map((w) => w.message).join(" "), /direction TB.*not used because links cross/);
+    assert.equal(crossed.warnings[0]!.line, 2);
+  });
+
+  it("keeps nested self-contained subgraphs inside their frames", () => {
+    const src = "flowchart TB\n  subgraph outer [Outer]\n    subgraph inner [Inner]\n      direction LR\n      p --> q\n    end\n    r\n  end\n  start --> outer";
+    const r = importMermaid(src, m);
+    const byText = (t: string) => r.fragment.nodes.find((n) => n.text === t)!;
+    const contains = (f: { x: number; y: number; w: number; h: number }, n: { x: number; y: number; w: number; h: number }) => n.x >= f.x && n.y >= f.y && n.x + n.w <= f.x + f.w && n.y + n.h <= f.y + f.h;
+    assert.ok(contains(byText("Inner"), byText("p")) && contains(byText("Inner"), byText("q")));
+    assert.ok(contains(byText("Outer"), byText("Inner")) && contains(byText("Outer"), byText("r")));
+    assert.ok(byText("p").x + byText("p").w <= byText("q").x, "LR inside the inner frame");
+    assert.ok(byText("start").y + byText("start").h <= byText("Outer").y, "TB outside");
   });
 
   it("inserts into a document that saves and reloads cleanly", () => {

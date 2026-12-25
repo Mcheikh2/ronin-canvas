@@ -31,13 +31,13 @@ export function importMermaid(source: string, m: Measurer): MermaidImport {
   }
   if (found.kind === "flowchart") {
     const graph = parseFlowchart(body, title);
-    const { fragment, bounds } = layoutFlowchart(graph, m);
+    const { fragment, bounds, warnings } = layoutFlowchart(graph, m);
     return {
       kind: "flowchart",
       title,
       fragment,
       bounds,
-      warnings: graph.warnings,
+      warnings: [...graph.warnings, ...warnings].sort((x, y) => x.line - y.line),
       stats: { nodes: graph.nodes.size, edges: fragment.edges.length, frames: graph.subgraphs.size },
     };
   }

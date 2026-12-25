@@ -69,8 +69,8 @@ export async function launch() {
  * Opens the app in a fresh browser context (its own IndexedDB) and records console errors, page errors and
  * every request that leaves the preview server.
  */
-export async function openApp(browser, { hash = "", context = null, url = null } = {}) {
-  const ctx = context ?? (await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } }));
+export async function openApp(browser, { hash = "", context = null, url = null, viewport = { width: 1440, height: 900 } } = {}) {
+  const ctx = context ?? (await browser.newContext({ acceptDownloads: true, viewport }));
   const page = await ctx.newPage();
   const problems = [];
   const outside = [];

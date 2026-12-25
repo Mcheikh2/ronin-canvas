@@ -35,6 +35,8 @@ export interface FlowSubgraph {
   title: string;
   parent: string | null;
   line: number;
+  /** From a "direction" statement inside the subgraph; used when the subgraph is laid out on its own. */
+  direction: Direction | null;
 }
 
 export interface FlowchartGraph {
@@ -173,7 +175,9 @@ export function parseFlowchart(source: string, title: string | null = null): Flo
       const d = cur.match(/([A-Za-z]{2})\b/y);
       if (!d || !DIRECTIONS[d[1]!.toUpperCase()]) throw cur.error("expected a direction after \"direction\"");
       cur.pos += d[0].length;
-      warn("\"direction\" inside a subgraph is ignored; the whole chart uses one direction");
+      const open = stack[stack.length - 1];
+      if (open) graph.subgraphs.get(open)!.direction = DIRECTIONS[d[1]!.toUpperCase()]!;
+      else warn("\"direction\" outside a subgraph is ignored; the first line sets the chart's direction");
       endStatement(cur);
       continue;
     }
@@ -231,7 +235,7 @@ export function parseFlowchart(source: string, title: string | null = null): Flo
       id = /^\S+$/.test(rest) ? rest : rest.replace(/\s+/g, "_");
     }
     if (graph.subgraphs.has(id)) throw cur.error(`subgraph "${id}" is defined twice`, restStart);
-    graph.subgraphs.set(id, { id, title: title || id, parent: stack[stack.length - 1] ?? null, line });
+    graph.subgraphs.set(id, { id, title: title || id, parent: stack[stack.length - 1] ?? null, line, direction: null });
     stack.push(id);
     cur.pos = end;
   }

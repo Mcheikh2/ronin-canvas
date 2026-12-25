@@ -1,0 +1,28 @@
+%% The module map of Ronin Canvas itself, copied from ARCHITECTURE.md.
+flowchart LR
+  subgraph core["src/core — no DOM, unit tested in Node"]
+    types[types + ids] --> store[DocStore<br/>transactions, undo/redo]
+    store --> commands[commands<br/>named edits]
+    schema[schema<br/>versioned file, validation] --> store
+    routing[routing<br/>A* orthogonal, curves]
+    text[text<br/>wrap, markdown, Prism]
+    mermaid[mermaid<br/>lexer, parser, dagre layout]
+    registry[node type registry]
+  end
+  subgraph render["src/render — Canvas 2D and WebGL2"]
+    scene[Scene<br/>rbush indexes, route cache] --> world[drawWorld<br/>culling, LOD, batching]
+    world --> renderer[Renderer<br/>layered canvases, shift, dirty regions]
+    scene --> overview[Overview painter<br/>WebGL2 below 20% zoom]
+    overview --> renderer
+    nodetypes[node types<br/>draw + SVG]
+  end
+  subgraph ui["src/ui — DOM"]
+    app[App] --> interact[pointer + keyboard]
+    app --> panels[layers, inspector, minimap,<br/>mermaid drawer, title block]
+  end
+  store -- change sets --> scene
+  routing --> scene
+  registry --> nodetypes
+  app --> commands
+  app --> persist[persist<br/>IndexedDB autosave, files]
+  app --> exporters[export<br/>SVG, PNG, JSON]

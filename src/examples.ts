@@ -52,15 +52,15 @@ export function swarmArchitecture(m: Measurer): DocSnapshot {
   const nodes: CanvasNode[] = imported.fragment.nodes.map((n) => ({ ...n, layer: arch.id }));
   const edges: CanvasEdge[] = imported.fragment.edges.map((e) => ({ ...e, layer: arch.id }));
   const b = imported.bounds;
-  const left = b.minX;
-  const below = b.maxY + 60;
+  // The note and the code block stand side by side under the diagram.
+  const below = Math.ceil((b.maxY + 70) / 10) * 10;
   nodes.push(
-    makeNode({ id: "note-claim", type: "note", layer: notes.id, x: left, y: below, w: 360, h: 230, text: NOTE, z: 1 }),
-    makeNode({ id: "code-claim", type: "code", layer: notes.id, x: left + 390, y: below, w: 430, h: 230, text: CODE, data: { language: "sql" }, z: 2 }),
-    makeNode({ id: "text-caption", type: "text", layer: notes.id, x: left, y: b.minY - 70, w: 760, h: 40, text: "RONIN SWARM — PACKAGES AND RUNTIME", data: { size: 22 }, z: 3 }),
+    makeNode({ id: "note-claim", type: "note", layer: notes.id, x: b.minX, y: below, w: 420, h: 236, text: NOTE, z: 1 }),
+    makeNode({ id: "code-claim", type: "code", layer: notes.id, x: b.minX + 450, y: below, w: 440, h: 236, text: CODE, data: { language: "sql" }, z: 2 }),
+    makeNode({ id: "text-caption", type: "text", layer: notes.id, x: b.minX, y: b.minY - 70, w: 760, h: 40, text: "RONIN SWARM — PACKAGES AND RUNTIME", data: { size: 22 }, z: 3 }),
   );
-  const engine = nodes.find((n) => n.type === "frame" && n.text === "packages/engine");
-  if (engine) edges.push(makeEdge({ id: "e-note", layer: notes.id, from: "note-claim", to: engine.id, route: "curved", line: "dashed", endMarker: "open", label: "explains", z: 1 }));
+  const scheduler = nodes.find((n) => n.type === "box" && n.text === "Scheduler tick");
+  if (scheduler) edges.push(makeEdge({ id: "e-note", layer: notes.id, from: "note-claim", to: scheduler.id, route: "curved", line: "dashed", endMarker: "open", label: "explains", z: 1 }));
   return {
     ...doc,
     meta: { ...doc.meta, title: "Ronin Swarm — architecture", drawingNo: "RS-ARCH-01", revision: "B", drawnBy: "RONIN Labs" },

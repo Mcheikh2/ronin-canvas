@@ -1,5 +1,10 @@
 // Lays out a parsed flowchart with dagre and turns it into a document fragment: nodes become boxes of the
 // matching shape, subgraphs become frames that own their contents, links become orthogonal connectors.
+//
+// As in Mermaid's own renderer, a subgraph that no link crosses (links may end at the subgraph itself, or
+// stay inside it) is laid out on its own, in its own "direction" if it has one, and then placed as a
+// single block. That keeps such subgraphs compact. Subgraphs that links cross are laid out as dagre
+// clusters together with the rest of the chart.
 
 import { Graph, layout } from "@dagrejs/dagre";
 import { makeEdge, makeNode } from "../document.ts";
@@ -8,7 +13,8 @@ import { EDGE_LABEL_FONT, measureLabel, sizeForLabel } from "../text/label.ts";
 import { flowText } from "../text/layout.ts";
 import type { Measurer } from "../text/measure.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Fragment, Id } from "../types.ts";
-import type { FlowchartGraph } from "./flowchart.ts";
+import type { MermaidWarning } from "./common.ts";
+import type { Direction, FlowchartGraph } from "./flowchart.ts";
 
 export const FRAME_PAD = 20;
 export const FRAME_TITLE_SPACE = 22;
@@ -16,6 +22,14 @@ export const FRAME_TITLE_SPACE = 22;
 export interface LayoutResult {
   fragment: Fragment;
   bounds: Bounds;
+  warnings: MermaidWarning[];
+}
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 const LAYER_PLACEHOLDER = "layer-import";
@@ -30,9 +44,183 @@ function edgeLabelSize(text: string, m: Measurer): { width: number; height: numb
 
 /** Lays out the graph; coordinates start near (0, 0). The layer id is a placeholder the caller replaces. */
 export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResult {
-  const g = new Graph({ compound: true, multigraph: true });
-  g.setGraph({ rankdir: graph.direction, nodesep: 44, ranksep: 64, edgesep: 24, marginx: 0, marginy: 0 });
-  g.setDefaultEdgeLabel(() => ({}));
+  const warnings: MermaidWarning[] = [];
+  const sizes = new Map<string, { w: number; h: number }>();
+  for (const node of graph.nodes.values()) sizes.set(node.id, sizeForLabel(node.shape, node.label, m, { minW: 104, minH: 48, maxTextWidth: 200 }));
+
+  // Containment: the chain of subgraphs around every node and subgraph.
+  const parentOf = (id: string): string | null => graph.nodes.get(id)?.parent ?? graph.subgraphs.get(id)?.parent ?? null;
+  const ancestors = (id: string): string[] => {
+    const out: string[] = [];
+    let p = parentOf(id);
+    while (p && out.length < 64) {
+      out.push(p);
+      p = graph.subgraphs.get(p)?.parent ?? null;
+    }
+    return out;
+  };
+  const inside = (id: string, sg: string) => id === sg || ancestors(id).includes(sg);
+  const childrenOf = (scope: string | null) => ({
+    nodes: [...graph.nodes.values()].filter((n) => n.parent === scope).map((n) => n.id),
+    subgraphs: [...graph.subgraphs.values()].filter((s) => s.parent === scope).map((s) => s.id),
+  });
+  // A subgraph is self-contained when no link has one end strictly inside it and the other outside it.
+  const selfContained = new Map<string, boolean>();
+  for (const sg of graph.subgraphs.keys()) {
+    const crossed = graph.edges.some((e) => {
+      const a = e.from !== sg && inside(e.from, sg);
+      const b = e.to !== sg && inside(e.to, sg);
+      return (a && !inside(e.to, sg)) || (b && !inside(e.from, sg));
+    });
+    selfContained.set(sg, !crossed);
+    const dir = graph.subgraphs.get(sg)!.direction;
+    if (crossed && dir) warnings.push({ line: graph.subgraphs.get(sg)!.line, message: `"direction ${dir}" in subgraph "${sg}" is not used because links cross the subgraph (as in Mermaid)` });
+  }
+
+  const rects = new Map<string, Rect>(); // keys "n:<id>" and "sg:<id>", absolute after placement
+  const titleW = (sg: string) => measureLabel(graph.subgraphs.get(sg)!.title, m, 400).w + 40;
+
+  /**
+   * Lays out everything directly or indirectly inside `scope` (null = the whole chart), except the
+   * contents of self-contained subgraphs, which are laid out by their own call. Positions are relative.
+   * Returns the size of the content.
+   */
+  const layoutScope = (scope: string | null, direction: Direction, out: Map<string, Rect>): { w: number; h: number } => {
+    const g = new Graph({ compound: true, multigraph: true });
+    g.setGraph({ rankdir: direction, nodesep: 44, ranksep: 64, edgesep: 24, marginx: 0, marginy: 0 });
+    g.setDefaultEdgeLabel(() => ({}));
+    const blocks = new Map<string, Map<string, Rect>>(); // self-contained subgraph -> its inner layout
+    const clusters: string[] = [];
+    const visit = (parent: string | null, gParent: string | null) => {
+      const c = childrenOf(parent);
+      for (const id of c.nodes) {
+        const size = sizes.get(id)!;
+        g.setNode(`n:${id}`, { width: size.w, height: size.h });
+        if (gParent) g.setParent(`n:${id}`, gParent);
+      }
+      for (const sg of c.subgraphs) {
+        const kids = childrenOf(sg);
+        const empty = kids.nodes.length === 0 && kids.subgraphs.length === 0;
+        if (empty) {
+          g.setNode(`sg:${sg}`, { width: Math.max(160, titleW(sg)), height: 72 });
+        } else if (selfContained.get(sg)) {
+          const inner = new Map<string, Rect>();
+          const size = layoutScope(sg, graph.subgraphs.get(sg)!.direction ?? direction, inner);
+          blocks.set(sg, inner);
+          g.setNode(`sg:${sg}`, { width: Math.max(size.w + 2 * FRAME_PAD, titleW(sg)), height: size.h + 2 * FRAME_PAD + FRAME_TITLE_SPACE });
+        } else {
+          g.setNode(`sg:${sg}`, {});
+          clusters.push(sg);
+          visit(sg, `sg:${sg}`);
+        }
+        if (gParent) g.setParent(`sg:${sg}`, gParent);
+      }
+    };
+    visit(scope, null);
+
+    // The graph node that stands for an id at this level: itself, or the block that holds it. Clusters
+    // have no node of their own (dagre cannot link to a cluster); see clusterEnds.
+    const standIn = (id: string): string | null => {
+      if (scope !== null && !inside(id, scope)) return null;
+      if (id === scope) return null;
+      for (const a of [id, ...ancestors(id)]) {
+        if (a === scope) break;
+        if (blocks.has(a)) return `sg:${a}`;
+      }
+      if (graph.nodes.has(id)) return `n:${id}`;
+      if (!clusters.includes(id)) return `sg:${id}`;
+      return null;
+    };
+    // Graph nodes inside a cluster, and the links among them.
+    const membersOf = (sg: string): string[] => g.nodes().filter((k) => !k.startsWith("sg:") || !clusters.includes(k.slice(3))).filter((k) => inside(k.slice(k.indexOf(":") + 1), sg) && k !== `sg:${sg}`);
+    const plain = graph.edges.map((e) => [standIn(e.from), standIn(e.to)] as const);
+    // A link to a cluster is laid out as links to every member that nothing inside the cluster points at
+    // (a link from a cluster: from every member that points at nothing inside it), so the whole cluster
+    // lands on the far side of the link instead of only its first member.
+    const clusterEnds = (sg: string, role: "from" | "to"): string[] => {
+      const members = membersOf(sg);
+      const set = new Set(members);
+      const ends = members.filter((k) => !plain.some(([a, b]) => a && b && set.has(a) && set.has(b) && (role === "to" ? b === k : a === k)));
+      return ends.length ? ends : members.slice(0, 1);
+    };
+    const endsFor = (id: string, role: "from" | "to"): string[] => {
+      if (clusters.includes(id) && id !== scope && (scope === null || inside(id, scope))) return clusterEnds(id, role);
+      const s = standIn(id);
+      return s ? [s] : [];
+    };
+    graph.edges.forEach((e, i) => {
+      const from = endsFor(e.from, "from");
+      const to = endsFor(e.to, "to");
+      const label = edgeLabelSize(e.label, m);
+      let first = true;
+      for (const a of from) {
+        for (const b of to) {
+          if (a === b) continue;
+          g.setEdge(a, b, first ? { minlen: e.length, weight: e.invisible ? 1 : 2, width: label.width, height: label.height, labelpos: "c" } : { minlen: e.length, weight: 1 }, `e${i}:${a}:${b}`);
+          first = false;
+        }
+      }
+    });
+
+    layout(g);
+
+    const local = new Map<string, Rect>();
+    for (const key of g.nodes()) {
+      if (key.startsWith("sg:") && clusters.includes(key.slice(3))) continue;
+      const ln = g.node(key) as { x: number; y: number; width: number; height: number };
+      local.set(key, { x: ln.x - ln.width / 2, y: ln.y - ln.height / 2, w: ln.width, h: ln.height });
+    }
+    // Clusters wrap their members, from the inside out.
+    const depthOf = (sg: string) => ancestors(sg).length;
+    for (const sg of [...clusters].sort((a, b) => depthOf(b) - depthOf(a))) {
+      let b: Bounds | null = null;
+      const kids = childrenOf(sg);
+      for (const key of [...kids.nodes.map((k) => `n:${k}`), ...kids.subgraphs.map((k) => `sg:${k}`)]) {
+        const r = local.get(key);
+        if (!r) continue;
+        b = b ? { minX: Math.min(b.minX, r.x), minY: Math.min(b.minY, r.y), maxX: Math.max(b.maxX, r.x + r.w), maxY: Math.max(b.maxY, r.y + r.h) } : { minX: r.x, minY: r.y, maxX: r.x + r.w, maxY: r.y + r.h };
+      }
+      const bb = b as Bounds | null;
+      if (!bb) continue;
+      local.set(`sg:${sg}`, { x: bb.minX - FRAME_PAD, y: bb.minY - FRAME_PAD - FRAME_TITLE_SPACE, w: Math.max(bb.maxX - bb.minX + 2 * FRAME_PAD, titleW(sg)), h: bb.maxY - bb.minY + 2 * FRAME_PAD + FRAME_TITLE_SPACE });
+    }
+    // Normalise to (0, 0), then place each self-contained block's contents inside its frame.
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const r of local.values()) {
+      minX = Math.min(minX, r.x);
+      minY = Math.min(minY, r.y);
+      maxX = Math.max(maxX, r.x + r.w);
+      maxY = Math.max(maxY, r.y + r.h);
+    }
+    if (!Number.isFinite(minX)) return { w: 0, h: 0 };
+    for (const [key, r] of local) out.set(key, { x: r.x - minX, y: r.y - minY, w: r.w, h: r.h });
+    for (const [sg, inner] of blocks) {
+      const frame = out.get(`sg:${sg}`)!;
+      let iw = 0;
+      for (const r of inner.values()) iw = Math.max(iw, r.x + r.w);
+      // Centre the contents when the title made the frame wider than they are.
+      const ox = frame.x + FRAME_PAD + Math.max(0, (frame.w - 2 * FRAME_PAD - iw) / 2);
+      const oy = frame.y + FRAME_PAD + FRAME_TITLE_SPACE;
+      for (const [key, r] of inner) out.set(key, { x: r.x + ox, y: r.y + oy, w: r.w, h: r.h });
+    }
+    return { w: maxX - minX, h: maxY - minY };
+  };
+
+  layoutScope(null, graph.direction, rects);
+
+  // Snap to the 4-unit grid; frames grow outwards so they still hold their contents.
+  for (const [key, r] of rects) {
+    if (key.startsWith("n:")) {
+      rects.set(key, { x: snap(r.x, 4), y: snap(r.y, 4), w: r.w, h: r.h });
+    } else {
+      const x = Math.floor(r.x / 4) * 4;
+      const y = Math.floor(r.y / 4) * 4;
+      rects.set(key, { x, y, w: Math.ceil((r.x + r.w - x) / 4) * 4, h: Math.ceil((r.y + r.h - y) / 4) * 4 });
+    }
+  }
 
   const ids = new Map<string, Id>();
   let counter = 0;
@@ -44,83 +232,12 @@ export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResul
     }
     return id;
   };
-
-  const sizes = new Map<string, { w: number; h: number }>();
-  for (const node of graph.nodes.values()) {
-    const size = sizeForLabel(node.shape, node.label, m, { minW: 104, minH: 48, maxTextWidth: 200 });
-    sizes.set(node.id, size);
-    g.setNode(`n:${node.id}`, { width: size.w, height: size.h });
-  }
-  const childCount = new Map<string, number>();
-  for (const node of graph.nodes.values()) if (node.parent) childCount.set(node.parent, (childCount.get(node.parent) ?? 0) + 1);
-  for (const sg of graph.subgraphs.values()) if (sg.parent) childCount.set(sg.parent, (childCount.get(sg.parent) ?? 0) + 1);
-  for (const sg of graph.subgraphs.values()) {
-    const empty = !childCount.get(sg.id);
-    const title = measureLabel(sg.title, m, 400);
-    g.setNode(`sg:${sg.id}`, empty ? { width: Math.max(160, title.w + 40), height: 72 } : {});
-  }
-  for (const node of graph.nodes.values()) if (node.parent) g.setParent(`n:${node.id}`, `sg:${node.parent}`);
-  for (const sg of graph.subgraphs.values()) if (sg.parent) g.setParent(`sg:${sg.id}`, `sg:${sg.parent}`);
-
-  // dagre cannot link to a cluster: a link to a subgraph is laid out against its first node.
-  const representative = (id: string): string => {
-    if (graph.nodes.has(id)) return `n:${id}`;
-    if (!childCount.get(id)) return `sg:${id}`;
-    for (const node of graph.nodes.values()) if (node.parent === id) return `n:${node.id}`;
-    for (const sg of graph.subgraphs.values()) if (sg.parent === id) return representative(sg.id);
-    return `sg:${id}`;
-  };
-  graph.edges.forEach((e, i) => {
-    const label = edgeLabelSize(e.label, m);
-    g.setEdge(representative(e.from), representative(e.to), { minlen: e.length, weight: e.invisible ? 1 : 2, width: label.width, height: label.height, labelpos: "c" }, `e${i}`);
-  });
-
-  layout(g);
-
   const nodes: CanvasNode[] = [];
-  const rects = new Map<string, { x: number; y: number; w: number; h: number }>();
-  for (const node of graph.nodes.values()) {
-    const ln = g.node(`n:${node.id}`) as { x: number; y: number };
-    const size = sizes.get(node.id)!;
-    const r = { x: snap(ln.x - size.w / 2, 4), y: snap(ln.y - size.h / 2, 4), w: size.w, h: size.h };
-    rects.set(`n:${node.id}`, r);
-  }
-  // Frames from the inside out: each frame wraps its children (and keeps room for its title tab).
-  const depth = (id: string): number => {
-    let d = 0;
-    let p = graph.subgraphs.get(id)?.parent ?? null;
-    while (p && d < 64) {
-      d++;
-      p = graph.subgraphs.get(p)?.parent ?? null;
-    }
-    return d;
-  };
-  const sgs = [...graph.subgraphs.values()].sort((a, b) => depth(b.id) - depth(a.id));
-  for (const sg of sgs) {
-    let b: Bounds | null = null;
-    const add = (r: { x: number; y: number; w: number; h: number }) => {
-      b = b ? { minX: Math.min(b.minX, r.x), minY: Math.min(b.minY, r.y), maxX: Math.max(b.maxX, r.x + r.w), maxY: Math.max(b.maxY, r.y + r.h) } : { minX: r.x, minY: r.y, maxX: r.x + r.w, maxY: r.y + r.h };
-    };
-    for (const node of graph.nodes.values()) if (node.parent === sg.id) add(rects.get(`n:${node.id}`)!);
-    for (const child of graph.subgraphs.values()) if (child.parent === sg.id && rects.has(`sg:${child.id}`)) add(rects.get(`sg:${child.id}`)!);
-    let r: { x: number; y: number; w: number; h: number };
-    const bb = b as Bounds | null;
-    if (bb) {
-      const title = measureLabel(sg.title, m, 400);
-      const x = bb.minX - FRAME_PAD;
-      const y = bb.minY - FRAME_PAD - FRAME_TITLE_SPACE;
-      r = { x, y, w: Math.max(bb.maxX - bb.minX + 2 * FRAME_PAD, title.w + 40), h: bb.maxY - bb.minY + 2 * FRAME_PAD + FRAME_TITLE_SPACE };
-    } else {
-      const ln = g.node(`sg:${sg.id}`) as { x: number; y: number; width: number; height: number };
-      r = { x: ln.x - ln.width / 2, y: ln.y - ln.height / 2, w: ln.width, h: ln.height };
-    }
-    rects.set(`sg:${sg.id}`, { x: snap(r.x, 4), y: snap(r.y, 4), w: Math.ceil(r.w / 4) * 4, h: Math.ceil(r.h / 4) * 4 });
-  }
-
   let z = 0;
-  const outerFirst = [...sgs].reverse();
+  const outerFirst = [...graph.subgraphs.values()].sort((a, b) => ancestors(a.id).length - ancestors(b.id).length);
   for (const sg of outerFirst) {
-    const r = rects.get(`sg:${sg.id}`)!;
+    const r = rects.get(`sg:${sg.id}`);
+    if (!r) continue;
     nodes.push(makeNode({ id: idFor(`sg:${sg.id}`), type: "frame", layer: LAYER_PLACEHOLDER, ...r, z: z++, text: sg.title, parent: sg.parent ? idFor(`sg:${sg.parent}`) : null }));
   }
   for (const node of graph.nodes.values()) {
@@ -145,5 +262,5 @@ export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResul
       bounds.maxY = Math.max(bounds.maxY, n.y + n.h);
     }
   }
-  return { fragment: { nodes, edges, groups: [], assets: [] }, bounds };
+  return { fragment: { nodes, edges, groups: [], assets: [] }, bounds, warnings };
 }

@@ -51,14 +51,24 @@ export class Viewport {
   }
 
   /** Shows the bounds with a margin, at most at `maxZoom`. */
-  fit(b: Bounds, marginPx = 48, maxZoom = 1.5): void {
+  /**
+   * Fits `b` into the view with a margin, inside the part of the view not covered by panels that float
+   * over it (`insets`, in CSS pixels).
+   */
+  fit(b: Bounds, marginPx = 48, maxZoom = 1.5, insets: { top?: number; right?: number; bottom?: number; left?: number } = {}): void {
+    const t = insets.top ?? 0;
+    const r = insets.right ?? 0;
+    const bo = insets.bottom ?? 0;
+    const l = insets.left ?? 0;
+    const areaW = Math.max(40, this.width - l - r);
+    const areaH = Math.max(40, this.height - t - bo);
     const w = Math.max(1, b.maxX - b.minX);
     const h = Math.max(1, b.maxY - b.minY);
-    const zx = (this.width - 2 * marginPx) / w;
-    const zy = (this.height - 2 * marginPx) / h;
+    const zx = (areaW - 2 * marginPx) / w;
+    const zy = (areaH - 2 * marginPx) / h;
     this.zoom = Math.min(maxZoom, Math.max(MIN_ZOOM, Math.min(zx, zy)));
-    this.x = (b.minX + b.maxX) / 2 - this.width / 2 / this.zoom;
-    this.y = (b.minY + b.maxY) / 2 - this.height / 2 / this.zoom;
+    this.x = (b.minX + b.maxX) / 2 - (l + areaW / 2) / this.zoom;
+    this.y = (b.minY + b.maxY) / 2 - (t + areaH / 2) / this.zoom;
   }
 
   centerOn(p: Point): void {

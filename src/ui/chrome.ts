@@ -15,6 +15,9 @@ export interface Shell {
   rulerTop: HTMLCanvasElement;
   rulerLeft: HTMLCanvasElement;
   minimap: HTMLCanvasElement;
+  /** Panels that float over the bottom of the sheet (fitting the drawing keeps clear of them). */
+  minimapWrap: HTMLElement;
+  titleBlock: HTMLElement;
   layers: HTMLElement;
   inspector: HTMLElement;
   toolButtons: Map<ToolId, HTMLButtonElement>;
@@ -251,6 +254,8 @@ export function buildShell(root: HTMLElement, app: App): Shell {
     rulerTop,
     rulerLeft,
     minimap,
+    minimapWrap,
+    titleBlock,
     layers,
     inspector,
     toolButtons,
