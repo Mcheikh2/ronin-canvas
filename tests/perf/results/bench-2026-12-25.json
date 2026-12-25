@@ -1,0 +1,991 @@
+{
+  "date": "2026-12-25T15:00:24.489Z",
+  "quick": false,
+  "machine": {
+    "cpus": "AMD Ryzen 9 7900X 12-Core Processor            ",
+    "cores": 24,
+    "memGB": 68,
+    "platform": "win32 10.0.26300"
+  },
+  "chrome": "159.0.8154.113",
+  "flags": [
+    "--use-angle=d3d11",
+    "--enable-gpu-rasterization",
+    "--ignore-gpu-blocklist",
+    "--enable-precise-memory-info"
+  ],
+  "headless": true,
+  "geometry": [
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "canvas",
+        "nodes": 10000,
+        "view": "fit",
+        "motion": "pan",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 3,
+      "submit": {
+        "frames": 120,
+        "mean": 0.02,
+        "median": 0,
+        "p95": 0.1,
+        "max": 0.2
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 25.76,
+        "median": 25.5,
+        "p95": 30.5,
+        "max": 37.4
+      },
+      "glRenderer": ""
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "webgl",
+        "nodes": 10000,
+        "view": "fit",
+        "motion": "pan",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 15,
+      "submit": {
+        "frames": 120,
+        "mean": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 0.33,
+        "median": 0.3,
+        "p95": 0.6,
+        "max": 0.8
+      },
+      "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "canvas",
+        "nodes": 10000,
+        "view": "fit",
+        "motion": "zoom",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 3,
+      "submit": {
+        "frames": 120,
+        "mean": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 6.64,
+        "median": 5.2,
+        "p95": 15.8,
+        "max": 25.7
+      },
+      "glRenderer": ""
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "webgl",
+        "nodes": 10000,
+        "view": "fit",
+        "motion": "zoom",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 7,
+      "submit": {
+        "frames": 120,
+        "mean": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 0.3,
+        "median": 0.3,
+        "p95": 0.5,
+        "max": 0.7
+      },
+      "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "canvas",
+        "nodes": 10000,
+        "view": "detail",
+        "motion": "pan",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 3,
+      "submit": {
+        "frames": 120,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 1.33,
+        "median": 1.3,
+        "p95": 1.5,
+        "max": 2.2
+      },
+      "glRenderer": ""
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "webgl",
+        "nodes": 10000,
+        "view": "detail",
+        "motion": "pan",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 8,
+      "submit": {
+        "frames": 120,
+        "mean": 0.01,
+        "median": 0,
+        "p95": 0.1,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 0.21,
+        "median": 0.2,
+        "p95": 0.4,
+        "max": 0.5
+      },
+      "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "canvas",
+        "nodes": 10000,
+        "view": "detail",
+        "motion": "zoom",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 3,
+      "submit": {
+        "frames": 120,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 1.63,
+        "median": 1.3,
+        "p95": 1.8,
+        "max": 7.6
+      },
+      "glRenderer": ""
+    },
+    {
+      "config": {
+        "kind": "geometry",
+        "renderer": "webgl",
+        "nodes": 10000,
+        "view": "detail",
+        "motion": "zoom",
+        "frames": 120
+      },
+      "rects": 10000,
+      "lines": 20000,
+      "setupMs": 8,
+      "submit": {
+        "frames": 120,
+        "mean": 0,
+        "median": 0,
+        "p95": 0,
+        "max": 0.1
+      },
+      "toPixels": {
+        "frames": 120,
+        "mean": 0.25,
+        "median": 0.2,
+        "p95": 0.4,
+        "max": 0.7
+      },
+      "glRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    }
+  ],
+  "renderer": [
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "pan-detail",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 7,
+      "loadMs": 5,
+      "firstFrameMs": 18,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 104,
+        "routesComputed": 104
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.35,
+        "median": 1.2,
+        "p95": 1.7,
+        "max": 11.8
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 318,
+      "heapMB": 7.5,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "pan-detail-full",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 8,
+      "loadMs": 5,
+      "firstFrameMs": 16,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 101,
+        "routesComputed": 101
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.26,
+        "median": 1.1,
+        "p95": 1.8,
+        "max": 7.4
+      },
+      "modes": {
+        "full": 120
+      },
+      "routeComputations": 318,
+      "heapMB": 10.9,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "pan-far",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 8,
+      "loadMs": 6,
+      "firstFrameMs": 19,
+      "firstFrame": {
+        "mode": "overview",
+        "nodesDrawn": 1016,
+        "edgesDrawn": 2000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.17,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 0.42,
+        "median": 0.4,
+        "p95": 0.6,
+        "max": 6.3
+      },
+      "modes": {
+        "overview": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 7.4,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "pan-far-2d",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 8,
+      "loadMs": 6,
+      "firstFrameMs": 7,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 1016,
+        "edgesDrawn": 2000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.17,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 1.07,
+        "median": 1,
+        "p95": 1.4,
+        "max": 7.6
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 7.1,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "zoom",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 8,
+      "loadMs": 7,
+      "firstFrameMs": 18,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 54,
+        "routesComputed": 54
+      },
+      "settleFrames": 1,
+      "zoom": 0.177,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 6.54,
+        "median": 4.2,
+        "p95": 19.1,
+        "max": 32.7
+      },
+      "modes": {
+        "overview": 8,
+        "full": 111,
+        "none": 1
+      },
+      "routeComputations": 1783,
+      "heapMB": 15.2,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "zoom-2d",
+        "frames": 120
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 8,
+      "loadMs": 5,
+      "firstFrameMs": 16,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 77,
+        "routesComputed": 77
+      },
+      "settleFrames": 1,
+      "zoom": 0.177,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 5.79,
+        "median": 3.2,
+        "p95": 18,
+        "max": 32.2
+      },
+      "modes": {
+        "full": 119,
+        "none": 1
+      },
+      "routeComputations": 1783,
+      "heapMB": 13.9,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 1000,
+        "scenario": "edit",
+        "frames": 60
+      },
+      "nodes": 1016,
+      "edges": 2000,
+      "buildMs": 7,
+      "loadMs": 5,
+      "firstFrameMs": 15,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 117,
+        "routesComputed": 117
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 60,
+        "mean": 1.61,
+        "median": 1.4,
+        "p95": 2.5,
+        "max": 7.8
+      },
+      "modes": {
+        "full": 30,
+        "dirty": 30
+      },
+      "routeComputations": 1584,
+      "heapMB": 9.8,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "pan-detail",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 16,
+      "loadMs": 27,
+      "firstFrameMs": 16,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 67,
+        "routesComputed": 67
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.34,
+        "median": 1.2,
+        "p95": 1.8,
+        "max": 8.5
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 318,
+      "heapMB": 33.1,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "pan-detail-full",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 16,
+      "loadMs": 28,
+      "firstFrameMs": 15,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 53,
+        "routesComputed": 53
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.32,
+        "median": 1.1,
+        "p95": 2.1,
+        "max": 7.4
+      },
+      "modes": {
+        "full": 120
+      },
+      "routeComputations": 318,
+      "heapMB": 28.1,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "pan-far",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 16,
+      "loadMs": 28,
+      "firstFrameMs": 31,
+      "firstFrame": {
+        "mode": "overview",
+        "nodesDrawn": 10100,
+        "edgesDrawn": 20000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.067,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 0.63,
+        "median": 0.6,
+        "p95": 0.8,
+        "max": 6.1
+      },
+      "modes": {
+        "overview": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 23.5,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "pan-far-2d",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 18,
+      "loadMs": 28,
+      "firstFrameMs": 27,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 10100,
+        "edgesDrawn": 20000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.067,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 1.19,
+        "median": 1.1,
+        "p95": 1.6,
+        "max": 7.4
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 19,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "zoom",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 17,
+      "loadMs": 28,
+      "firstFrameMs": 20,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 20,
+        "routesComputed": 20
+      },
+      "settleFrames": 2,
+      "zoom": 0.07,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 5.98,
+        "median": 2.1,
+        "p95": 23.1,
+        "max": 39
+      },
+      "modes": {
+        "overview": 42,
+        "full": 77,
+        "none": 1
+      },
+      "routeComputations": 2664,
+      "heapMB": 35.3,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "zoom-2d",
+        "frames": 120
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 16,
+      "loadMs": 32,
+      "firstFrameMs": 17,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 74,
+        "routesComputed": 74
+      },
+      "settleFrames": 1,
+      "zoom": 0.07,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 7.81,
+        "median": 5,
+        "p95": 23.6,
+        "max": 35.2
+      },
+      "modes": {
+        "full": 119,
+        "none": 1
+      },
+      "routeComputations": 2664,
+      "heapMB": 24.9,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 10000,
+        "scenario": "edit",
+        "frames": 60
+      },
+      "nodes": 10100,
+      "edges": 20000,
+      "buildMs": 17,
+      "loadMs": 35,
+      "firstFrameMs": 16,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 68,
+        "edgesDrawn": 56,
+        "routesComputed": 56
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 60,
+        "mean": 1.88,
+        "median": 1.6,
+        "p95": 3.1,
+        "max": 10.4
+      },
+      "modes": {
+        "dirty": 30,
+        "full": 30
+      },
+      "routeComputations": 1584,
+      "heapMB": 34.1,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "pan-detail",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 38,
+      "loadMs": 147,
+      "firstFrameMs": 18,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 65,
+        "edgesDrawn": 101,
+        "routesComputed": 101
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.31,
+        "median": 1.2,
+        "p95": 1.7,
+        "max": 9.3
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 303,
+      "heapMB": 80.2,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "pan-detail-full",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 39,
+      "loadMs": 163,
+      "firstFrameMs": 17,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 65,
+        "edgesDrawn": 98,
+        "routesComputed": 98
+      },
+      "settleFrames": 1,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 120,
+        "mean": 1.58,
+        "median": 1.4,
+        "p95": 2.3,
+        "max": 8.8
+      },
+      "modes": {
+        "full": 120
+      },
+      "routeComputations": 303,
+      "heapMB": 63.5,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "pan-far",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 41,
+      "loadMs": 151,
+      "firstFrameMs": 85,
+      "firstFrame": {
+        "mode": "overview",
+        "nodesDrawn": 50529,
+        "edgesDrawn": 100000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.029,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 0.52,
+        "median": 0.4,
+        "p95": 0.7,
+        "max": 7.8
+      },
+      "modes": {
+        "overview": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 76.8,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "pan-far-2d",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 39,
+      "loadMs": 147,
+      "firstFrameMs": 110,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 50529,
+        "edgesDrawn": 100000,
+        "routesComputed": 0
+      },
+      "settleFrames": 0,
+      "zoom": 0.029,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 1.02,
+        "median": 1,
+        "p95": 1.2,
+        "max": 6.9
+      },
+      "modes": {
+        "shift": 120
+      },
+      "routeComputations": 0,
+      "heapMB": 75.9,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "zoom",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 45,
+      "loadMs": 146,
+      "firstFrameMs": 17,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 65,
+        "edgesDrawn": 128,
+        "routesComputed": 128
+      },
+      "settleFrames": 1,
+      "zoom": 0.03,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 5.25,
+        "median": 1.4,
+        "p95": 22.7,
+        "max": 93.3
+      },
+      "modes": {
+        "overview": 58,
+        "full": 62
+      },
+      "routeComputations": 2540,
+      "heapMB": 72.5,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "zoom-2d",
+        "frames": 120
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 48,
+      "loadMs": 196,
+      "firstFrameMs": 17,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 65,
+        "edgesDrawn": 65,
+        "routesComputed": 65
+      },
+      "settleFrames": 1,
+      "zoom": 0.03,
+      "farLod": true,
+      "frame": {
+        "frames": 120,
+        "mean": 18.21,
+        "median": 8.3,
+        "p95": 76.7,
+        "max": 103.2
+      },
+      "modes": {
+        "full": 120
+      },
+      "routeComputations": 2579,
+      "heapMB": 81.3,
+      "heapBeforeMB": 4.3
+    },
+    {
+      "config": {
+        "kind": "renderer",
+        "nodes": 50000,
+        "scenario": "edit",
+        "frames": 60
+      },
+      "nodes": 50529,
+      "edges": 100000,
+      "buildMs": 48,
+      "loadMs": 210,
+      "firstFrameMs": 21,
+      "firstFrame": {
+        "mode": "full",
+        "nodesDrawn": 65,
+        "edgesDrawn": 42,
+        "routesComputed": 42
+      },
+      "settleFrames": 2,
+      "zoom": 1,
+      "farLod": false,
+      "frame": {
+        "frames": 60,
+        "mean": 2.21,
+        "median": 1.8,
+        "p95": 3.6,
+        "max": 13.7
+      },
+      "modes": {
+        "dirty": 30,
+        "full": 30
+      },
+      "routeComputations": 1618,
+      "heapMB": 98.8,
+      "heapBeforeMB": 4.4
+    }
+  ]
+}

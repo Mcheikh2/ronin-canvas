@@ -182,7 +182,7 @@ function nodeInspector(app: App, n: CanvasNode, body: HTMLElement): void {
     ta.disabled = !editable;
     ta.addEventListener("change", () => app.setNodeText(n.id, ta.value, `text:${n.id}`));
     const label = spec.textMode === "markdown" ? "Markdown" : spec.textMode === "code" ? "Code" : n.type === "frame" ? "Title" : "Label";
-    body.append(section("TEXT", h("label", { for: id, class: "sr-only" }, label), ta, h("p", { class: "insp-hint" }, spec.textMode === "markdown" ? "Markdown: headings, lists, tasks, tables, code, links (Ctrl+click opens http/https only). HTML is shown as text." : "Enter on the canvas edits this in place.")));
+    body.append(section("TEXT", h("label", { for: id, class: "sr-only" }, label), ta, h("p", { class: "insp-hint" }, spec.textMode === "markdown" ? "Markdown: headings, lists, tasks, tables, code and links (drawn, never opened or fetched). HTML is shown as text." : "Enter on the canvas edits this in place.")));
   }
   const geo = (key: "x" | "y" | "w" | "h", label: string) =>
     numberField(label, `geo:${key}`, n[key], (v) => {

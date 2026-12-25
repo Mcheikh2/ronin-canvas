@@ -1,0 +1,29 @@
+# Continuous integration for Ronin Canvas.
+# Written for GitHub Actions; it has NOT been run (the project was built offline, without a remote).
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/licenses.mjs --check
+      - run: npm run build
+      - run: npm test
+      # End-to-end tests drive the Google Chrome that the runner image already has; nothing is downloaded.
+      - name: End-to-end tests
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          npm run test:e2e

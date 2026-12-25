@@ -13,7 +13,7 @@ import { EDGE_LABEL_FONT, measureLabel, sizeForLabel } from "../text/label.ts";
 import { flowText } from "../text/layout.ts";
 import type { Measurer } from "../text/measure.ts";
 import type { Bounds, CanvasEdge, CanvasNode, Fragment, Id } from "../types.ts";
-import type { MermaidWarning } from "./common.ts";
+import { MermaidError, type MermaidWarning } from "./common.ts";
 import type { Direction, FlowchartGraph } from "./flowchart.ts";
 
 export const FRAME_PAD = 20;
@@ -84,8 +84,28 @@ export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResul
    * Lays out everything directly or indirectly inside `scope` (null = the whole chart), except the
    * contents of self-contained subgraphs, which are laid out by their own call. Positions are relative.
    * Returns the size of the content.
+   *
+   * dagre can fail on large charts whose subgraphs links cross ("Not possible to find intersection inside
+   * of the rectangle", in its edge clipping, which this layout does not use). Then the scope is laid out
+   * again with those subgraphs flattened: their frames are drawn around their members afterwards and may
+   * overlap other boxes, and the import says so.
    */
+  let flattened = false;
   const layoutScope = (scope: string | null, direction: Direction, out: Map<string, Rect>): { w: number; h: number } => {
+    try {
+      return layoutScopeWith(scope, direction, out, true);
+    } catch (err) {
+      if (!(err instanceof Error) || err instanceof MermaidError) throw err;
+      if (!flattened) warnings.push({ line: 1, message: `the layout engine failed on the subgraphs (${err.message}); they were laid out flat and their frames may overlap other boxes` });
+      flattened = true;
+      try {
+        return layoutScopeWith(scope, direction, out, false);
+      } catch (again) {
+        throw new MermaidError(1, 1, `the layout engine could not place this chart (${again instanceof Error ? again.message : String(again)})`);
+      }
+    }
+  };
+  const layoutScopeWith = (scope: string | null, direction: Direction, out: Map<string, Rect>, nest: boolean): { w: number; h: number } => {
     const g = new Graph({ compound: true, multigraph: true });
     g.setGraph({ rankdir: direction, nodesep: 44, ranksep: 64, edgesep: 24, marginx: 0, marginy: 0 });
     g.setDefaultEdgeLabel(() => ({}));
@@ -108,10 +128,15 @@ export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResul
           const size = layoutScope(sg, graph.subgraphs.get(sg)!.direction ?? direction, inner);
           blocks.set(sg, inner);
           g.setNode(`sg:${sg}`, { width: Math.max(size.w + 2 * FRAME_PAD, titleW(sg)), height: size.h + 2 * FRAME_PAD + FRAME_TITLE_SPACE });
-        } else {
+        } else if (nest) {
           g.setNode(`sg:${sg}`, {});
           clusters.push(sg);
           visit(sg, `sg:${sg}`);
+        } else {
+          // Flattened: the members join this level; the frame is drawn around them afterwards.
+          clusters.push(sg);
+          visit(sg, gParent);
+          continue;
         }
         if (gParent) g.setParent(`sg:${sg}`, gParent);
       }

@@ -78,7 +78,8 @@ survives a round trip through a build without the plugin.
 
 ## Rendering
 
-The renderer (`src/render/renderer.ts`) draws with Canvas 2D on three stacked canvases:
+The renderer (`src/render/renderer.ts`) draws with Canvas 2D on three stacked canvases, plus a WebGL2
+canvas for the overview:
 
 1. **Background**: vellum and the dot grid. Cheap; redrawn whenever the view moves.
 2. **Document**: the drawing. On **pan** the previous frame is moved by whole device pixels and only
@@ -92,10 +93,19 @@ The renderer (`src/render/renderer.ts`) draws with Canvas 2D on three stacked ca
 What is drawn comes from **rbush** spatial indexes (one for nodes, one for connectors), queried with the
 visible world rectangle, so the cost of a frame depends on what is on screen, not on the drawing size.
 
-**Level of detail.** Below 20% zoom (`FAR_ZOOM`) the drawing is drawn as two batched paths: node
-outlines and straight connector centre lines. Above it, nodes smaller than 7 screen pixels are batched
-as outlines, text is dropped when it would be smaller than legible, and frame titles disappear when
-their tab is under 7 pixels high.
+**Level of detail.** Below 20% zoom (`FAR_ZOOM`) the whole drawing is drawn by the **overview
+painter** (`src/render/far-gl.ts`): node outlines, fills, frame tabs, greeked text and straight connector
+centre lines are uploaded once into WebGL2 vertex buffers and drawn in six passes, so a pan or zoom there
+only changes two uniforms. The buffers are rebuilt when the document changes. Without WebGL2 (or after a
+lost context) the same picture is drawn with Canvas 2D as two batched paths. Above 20%, nodes smaller
+than 7 screen pixels are batched as outlines, text is dropped when 11 px text would be under 5 px on
+screen (connectors are then stroked in batches by style), and frame titles disappear when their tab is
+under 7 pixels high.
+
+**Order within a layer.** Frames and sequence lifelines are drawn first, then connectors, then the other
+nodes, so messages lie on top of lifelines and boxes on top of connectors. A connector label is boxed in
+the colour of what is under it (the sheet, lightened by each paper-filled frame below), so it breaks the
+line without showing as a patch.
 
 **Connector routes** are computed on demand and cached per connector. A route is invalidated when one
 of its ends changes, when a neighbour of an end changes (ports on a side are spread in the order of the
@@ -103,9 +113,12 @@ nodes they lead to), or when a node moves into or out of the region the route wa
 rbush index holds those regions). Each frame spends at most 6 ms computing routes; connectors still
 waiting are drawn as straight stand-ins and redrawn in the following frames.
 
-**Canvas 2D or WebGL2.** The task asked for the choice to be measured. `bench.html` renders the same
-scene (10,000 nodes, 20,000 connectors) with the Canvas 2D renderer and with a WebGL2 instanced test
-renderer; the numbers and the decision are in `docs/PERFORMANCE.md` and `docs/DECISIONS.md`.
+**Canvas 2D or WebGL2.** The choice was measured. `bench.html` draws 10,000 rectangles and 20,000 lines
+with Canvas 2D and with WebGL2: with everything on screen Canvas 2D needs 25.5 ms a frame and WebGL2
+0.3 ms; at 100% zoom 1.3 ms against 0.2 ms. Detail (text, markdown, code, routed connectors) is
+therefore drawn with Canvas 2D and the overview with WebGL2. With the whole renderer, panning at 100%
+costs a median 1.2 ms per frame at 1,016, 10,100 and 50,529 nodes, and panning the overview 0.4 to
+0.6 ms. Method and all numbers: `docs/PERFORMANCE.md`; the decision: `docs/DECISIONS.md`.
 
 ## The router
 
@@ -133,8 +146,11 @@ feed the canvas painter and the SVG exporter, so the screen and the export match
 ## Mermaid import
 
 `src/core/mermaid/` has its own lexer and parser for the supported subset (see `docs/MERMAID.md`),
-producing a graph that is sized with the text measurer, laid out with dagre (compound graphs for
-subgraphs) and turned into a fragment of the document model. Unsupported statements are reported as
+producing a graph that is sized with the text measurer, laid out with dagre and turned into a fragment of
+the document model. A subgraph that no link crosses is laid out on its own (in its own `direction`) and
+placed as one block; the others are dagre clusters, and if dagre fails on them the scope is laid out
+flat with a warning. Sequence diagrams are laid out by our own code: lifelines in columns wide enough for
+their messages and notes, one row per message, blocks as frames. Unsupported statements are reported as
 warnings with their line number; syntax errors stop the import with a line and column, and nothing is
 inserted.
 
@@ -149,9 +165,10 @@ file, update the node's data as one undoable step, show a message) and no DOM or
 
 ## Persistence and export
 
-- **Autosave**: 800 ms after the last change the drawing is written to IndexedDB (`current`), and the
-  copy it replaces is kept as `previous`. At start-up a damaged `current` falls back to `previous` with
-  a notice.
+- **Autosave**: 800 ms after the last change (and when the page is hidden) the drawing is written to
+  IndexedDB as `current`. Before New, Open or an example replaces the drawing, `current` is kept as
+  `previous` (the **Previous** button reopens it). At start-up a damaged `current` falls back to
+  `previous` with a notice. A Web Lock makes a second tab read-only for autosave.
 - **Files**: Save downloads `*.rcanvas.json`; Open reads a picked or dropped file through the validator.
 - **Export**: SVG is written from the model (not traced from the canvas), with all text escaped and
   optionally the fonts embedded; PNG is drawn by the same painters into an offscreen canvas at any scale

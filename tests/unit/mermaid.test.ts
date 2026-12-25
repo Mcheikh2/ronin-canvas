@@ -298,6 +298,29 @@ describe("mermaid import and layout", () => {
   });
 });
 
+describe("mermaid layout fallback", () => {
+  it("lays out a large chart that dagre cannot nest, flat, with a warning and frames around their members", () => {
+    // 300 nodes in four subgraphs with links across them: dagre 3.1.5 throws in its edge clipping here.
+    const lines = ["flowchart LR"];
+    for (let g = 0; g < 4; g++) {
+      lines.push(`subgraph s${g}[Zone ${g}]`);
+      for (let i = g; i < 300; i += 4) lines.push(`n${i}[Service ${i}]`);
+      lines.push("end");
+    }
+    for (let i = 1; i < 300; i++) if (i % 10 !== 0) lines.push(`n${i - 1} --> n${i}`);
+    for (let i = 0; i + 37 < 300; i += 9) lines.push(`n${i} -.-> n${i + 37}`);
+    const r = importMermaid(lines.join("\n"), m);
+    assert.equal(r.stats.nodes, 300);
+    assert.ok(r.warnings.some((w) => /laid out flat/.test(w.message)), "the import says what it did");
+    const byId = new Map(r.fragment.nodes.map((n) => [n.id, n]));
+    for (const n of r.fragment.nodes) {
+      if (!n.parent) continue;
+      const f = byId.get(n.parent)!;
+      assert.ok(n.x >= f.x && n.y >= f.y && n.x + n.w <= f.x + f.w && n.y + n.h <= f.y + f.h, `${n.text} inside ${f.text}`);
+    }
+  });
+});
+
 describe("mermaid sequence diagrams", () => {
   const src = readFileSync(new URL("../../examples/mermaid/autosave-sequence.mmd", import.meta.url), "utf8");
 

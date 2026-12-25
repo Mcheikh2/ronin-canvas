@@ -154,6 +154,47 @@ describe("drawing through the UI", () => {
   });
 });
 
+describe("accessibility", () => {
+  it("gives every control a name in the accessibility tree, in every panel and dialog", async () => {
+    await session(browser, { hash: "#example=swarm" }, async (s) => {
+      const { page } = s;
+      await waitUntil(page, (app) => app.store.nodes.size > 20);
+      const cdp = await page.context().newCDPSession(page);
+      const ROLES = new Set(["button", "textbox", "combobox", "checkbox", "radio", "spinbutton", "slider", "link", "menuitem", "tab", "switch", "listbox", "searchbox"]);
+      const missing = [];
+      let checked = 0;
+      const audit = async (state) => {
+        const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+        for (const n of nodes) {
+          if (n.ignored || !ROLES.has(n.role?.value)) continue;
+          checked++;
+          if (!String(n.name?.value ?? "").trim()) missing.push(`${state}: unnamed ${n.role.value}`);
+        }
+      };
+      await audit("sheet with the Swarm example");
+      await inApp(page, (app) => app.selection.set([[...app.store.nodes.values()].find((n) => n.type === "code").id]));
+      await page.waitForSelector(".inspector select");
+      await audit("inspector of a code block");
+      await inApp(page, (app) => app.selection.set([[...app.store.edges.values()][0].id]));
+      await page.waitForTimeout(150);
+      await audit("inspector of a connector");
+      await page.getByRole("button", { name: "Import Mermaid" }).first().click();
+      await audit("Mermaid drawer");
+      await page.keyboard.press("Escape");
+      await page.locator("#canvas").focus();
+      await page.keyboard.press("Control+e");
+      await audit("export dialog");
+      await page.keyboard.press("Escape");
+      await page.locator("#canvas").focus();
+      await page.keyboard.press("?");
+      await audit("keyboard shortcuts");
+      assert.ok(checked > 60, `audited ${checked} controls`);
+      assert.deepEqual(missing, []);
+      assertClean(s);
+    });
+  });
+});
+
 describe("persistence", () => {
   it("autosaves to IndexedDB, survives a reload, and saves and opens a file", async () => {
     await session(browser, {}, async (s) => {
@@ -340,6 +381,8 @@ describe("layers", () => {
     // Hide: the node is not drawn (the renderer reports nothing drawn) and the row is marked.
     await page.getByRole("button", { name: "Hide layer Layer 2" }).click();
     await waitUntil(page, (app) => app.renderer.lastStats.nodes === 0, null, { what: "hidden layer not drawn" });
+    // The layers panel is refreshed on the next animation frame.
+    await page.waitForSelector(".layer-row.hidden-layer", { timeout: 5000 });
     assert.equal(await page.locator(".layer-row.hidden-layer").count(), 1);
     // Reorder: move it below the first layer; undo restores the order.
     await page.getByRole("button", { name: 'Move layer "Layer 2" down' }).click();

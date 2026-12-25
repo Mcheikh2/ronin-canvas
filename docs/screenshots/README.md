@@ -1,0 +1,31 @@
+# Screenshots
+
+Every image here is a capture of the running app (the production build served by `vite preview` on
+127.0.0.1:47241) in the installed Google Chrome 159, headless, in a 1600 x 1000 window, made by
+`scripts/screenshots.mjs` through the same harness as the end-to-end tests. Nothing is mocked or drawn
+by hand. Captured 2026-12-25.
+
+Exact command for all of them (from the project folder, with `CHROME_PATH` set to Chrome):
+
+```sh
+npm run build && node scripts/screenshots.mjs
+```
+
+One shot or a few: `node scripts/screenshots.mjs 04 07` (names starting with those prefixes).
+
+| File | What it shows | How it was set up (in `scripts/screenshots.mjs`) |
+| --- | --- | --- |
+| `01-swarm-architecture.png` | The architecture of Ronin Swarm (a real RONIN Labs system, redrawn from its `ARCHITECTURE.md`): packages as frames, the runtime as boxes, stores as cylinders, orthogonal connectors routed around boxes, a markdown note and an SQL code block linked by a curved dashed connector, the title block and the overview. | `#example=swarm`, fitted to the window |
+| `02-note-and-code-block.png` | The markdown note (heading, bold, inline code, list, task list, italic) and the SQL code block with Prism highlighting and line numbers, at 125%; the note is selected (red-orange, the only accent colour) and the inspector shows its markdown source. | `#example=swarm`, zoom to the note and the code block, select the note |
+| `03-stress-10000-minimap.png` | The generated stress scene (10,100 nodes, 20,000 connectors, made by `stressScene` in `src/examples.ts`) at 55%, with the overview in the bottom left marking the visible part. The status line shows the last frame time. | `#example=stress`, fit, then zoom to 55% |
+| `03b-stress-10000-overview-webgl.png` | The same scene fitted to the window (6%): drawn by the WebGL2 overview painter; the status line says "overview". | `#example=stress`, fit |
+| `04-mermaid-import-beside-source.png` | The Mermaid drawer with `examples/mermaid/ronin-canvas-modules.mmd` (this project's module map, from `ARCHITECTURE.md`) beside the diagram it produced: three subgraphs as frames, 18 boxes, 15 connectors. | empty drawing, Mermaid, Load .mmd, Insert |
+| `05-layers-panel.png` | The layers panel: a hidden layer "Review comments" (its note is not drawn), the active layer "Annotations", the locked layer "Architecture", with node counts. | `#example=swarm`, add, rename and hide a layer, lock Architecture, choose Annotations |
+| `06-swarm-architecture-export.svg` | The SVG exported from the Swarm example (title block on, fonts embedded, vellum background). | `app.exportSvgText(...)`, the same code as Export, SVG |
+| `06-exported-svg-in-chrome.png` | That SVG file opened in Chrome from disk (`file://`) at its own size: the export matches the canvas, with the title block at scale 1:1. | the file above, opened in a new page |
+| `07-sequence-diagram.png` | `examples/mermaid/autosave-sequence.mmd` imported: an actor and three participants, numbered messages, a note, and loop / alt / else blocks as frames. | `#example=sequence` |
+| `08-plugin-service-status-fixture.png` | The example plugin node `example.service-status` showing fixture data from `status.fixture.json` (labelled FIXTURE DATA on the node, in its note and in the title), selected, with its Load status JSON and Clear data actions in the inspector. | `#example=plugin`, select the node, 125% |
+| `09-keyboard-focus.png` | Keyboard navigation: the canvas reached with Tab from the toolbar, then a node chosen with Tab; the focused node has a dashed focus ring and is selected. | `#example=swarm`, focus the last tool, Tab five times, zoom to 100% |
+
+The script fails if a page logs an error. Each PNG was opened and checked by eye after capture (not
+blank, fully drawn, routing finished: the script waits until no connector route is pending).

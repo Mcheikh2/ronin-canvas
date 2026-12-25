@@ -9,7 +9,7 @@ export class DataError extends Error {}
 export type TextMode = "label" | "markdown" | "code" | "none";
 
 export interface NodeTypeSpec {
-  /** Unique name: lower case letters, digits, dots and dashes, e.g. "box" or "ronin.service-status". */
+  /** Unique name: lower case letters, digits, dots and dashes, e.g. "box" or "example.service-status". */
   readonly type: string;
   /** Human name shown in menus and to screen readers. */
   readonly label: string;

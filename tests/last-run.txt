@@ -1,11 +1,11 @@
-Ronin Canvas, all checks, 2026-12-25T14:56:11.908Z
+Ronin Canvas, all checks, 2026-12-25T15:12:48.391Z
 Node v24.21.0, win32 10.0.26300, AMD Ryzen 9 7900X 12-Core Processor (24 logical cores)
 CHROME_PATH=C:/Program Files/Google/Chrome/Application/chrome.exe
 
 Summary:
-  build: ok (1.5 s)
-  unit: 122 passed, 0 failed of 122 (1.0 s)
-  e2e: 11 passed, 0 failed of 11 (8.5 s)
+  build: ok (1.6 s)
+  unit: 123 passed, 0 failed of 123 (1.0 s)
+  e2e: 12 passed, 0 failed of 12 (9.4 s)
 
 ==== build: npm run build
 
@@ -21,222 +21,228 @@ transforming...
 ✓ 88 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/bench.html                  0.80 kB │ gzip:   0.44 kB
+dist/bench.html                  0.80 kB │ gzip:   0.43 kB
 dist/index.html                  0.95 kB │ gzip:   0.47 kB
 dist/assets/main-BDTc6_7B.css   11.73 kB │ gzip:   3.23 kB
-dist/assets/bench-G--jSQ55.js    8.04 kB │ gzip:   3.53 kB
-dist/assets/main-W1XM8eyQ.js    96.14 kB │ gzip:  31.73 kB
-dist/assets/scene-B4F3TKoo.js  485.93 kB │ gzip: 236.66 kB
+dist/assets/bench-BoekKWRq.js    8.04 kB │ gzip:   3.53 kB
+dist/assets/main-ERXb8XgD.js    96.14 kB │ gzip:  31.74 kB
+dist/assets/scene-i6YW5XZY.js  486.37 kB │ gzip: 236.80 kB
 
-✓ built in 142ms
+✓ built in 141ms
 build-single: E:\MCHEIKH - WORKSPACE\ronin-apps\software\ronin-canvas\dist-single\ronin-canvas.html (580 KB)
 
 ==== unit: node --test --test-concurrency=4 --test-reporter=spec tests/unit/**/*.test.ts
 ▶ commands: nodes and frames
-  ✔ adding a node inside a frame makes it a child of the frame (3.2481ms)
-  ✔ moving a frame carries its contents and is one undo step (0.5623ms)
-  ✔ dragging a node out of a frame and into another reparents it (0.2968ms)
-  ✔ nested frames pick the smallest containing frame (0.1885ms)
-  ✔ deleting a frame deletes its contents and their connectors; undo restores all (1.0527ms)
-  ✔ refuses edits on a locked layer and ignores locked items in bulk commands (0.7461ms)
-  ✔ refuses non-positive sizes (0.2445ms)
-✔ commands: nodes and frames (7.4134ms)
+  ✔ adding a node inside a frame makes it a child of the frame (2.8301ms)
+  ✔ moving a frame carries its contents and is one undo step (0.6371ms)
+  ✔ dragging a node out of a frame and into another reparents it (0.3512ms)
+  ✔ nested frames pick the smallest containing frame (0.2364ms)
+  ✔ deleting a frame deletes its contents and their connectors; undo restores all (0.9492ms)
+  ✔ refuses edits on a locked layer and ignores locked items in bulk commands (0.6059ms)
+  ✔ refuses non-positive sizes (0.1352ms)
+✔ commands: nodes and frames (6.85ms)
 ▶ commands: connectors
-  ✔ connects existing nodes and refuses missing ones (3.3973ms)
-  ✔ deleting a node removes its connectors (0.2891ms)
-✔ commands: connectors (3.9749ms)
+  ✔ connects existing nodes and refuses missing ones (2.7443ms)
+  ✔ deleting a node removes its connectors (0.1984ms)
+✔ commands: connectors (3.1124ms)
 ▶ commands: groups
-  ✔ groups, expands and ungroups (0.6505ms)
-  ✔ needs two members and dissolves groups that fall below two (0.2244ms)
-  ✔ regrouping members of an old group dissolves the remainder (0.1872ms)
-✔ commands: groups (1.2522ms)
+  ✔ groups, expands and ungroups (0.4792ms)
+  ✔ needs two members and dissolves groups that fall below two (0.1826ms)
+  ✔ regrouping members of an old group dissolves the remainder (0.1372ms)
+✔ commands: groups (0.8958ms)
 ▶ commands: order, layers, alignment
-  ✔ brings to front and sends to back within a layer (0.5881ms)
-  ✔ bring forward passes exactly one overlapping node (0.2069ms)
-  ✔ adds, reorders, hides and deletes layers (0.5329ms)
-  ✔ deleting a layer deletes its items and the connectors that touch them (0.2017ms)
-  ✔ moves nodes and the connectors between them to another layer (0.3189ms)
-  ✔ aligns and distributes (0.4743ms)
-✔ commands: order, layers, alignment (2.5513ms)
+  ✔ brings to front and sends to back within a layer (0.4059ms)
+  ✔ bring forward passes exactly one overlapping node (0.1412ms)
+  ✔ adds, reorders, hides and deletes layers (0.3707ms)
+  ✔ deleting a layer deletes its items and the connectors that touch them (0.1582ms)
+  ✔ moves nodes and the connectors between them to another layer (0.2351ms)
+  ✔ aligns and distributes (0.294ms)
+✔ commands: order, layers, alignment (1.7667ms)
 ▶ commands: fragments
-  ✔ duplicates nodes with fresh ids, keeping inner connectors, frames and groups (0.7996ms)
-  ✔ a fragment pasted into another document drops references it does not carry (0.2022ms)
-✔ commands: fragments (1.1044ms)
+  ✔ duplicates nodes with fresh ids, keeping inner connectors, frames and groups (0.5577ms)
+  ✔ a fragment pasted into another document drops references it does not carry (0.1935ms)
+✔ commands: fragments (0.8258ms)
 ▶ palette contrast
-  ✔ body text and secondary text reach 4.5:1 on every surface (0.714ms)
-  ✔ paper text on an ink fill (pressed buttons, error notices, frame tabs) reaches 4.5:1 (0.1298ms)
-  ✔ links and every code token colour reach 4.5:1 on code and note fills (0.2052ms)
-  ✔ the selection colour and rules reach 3:1 against the sheet (non-text contrast) (0.1398ms)
-  ✔ the stylesheet uses the same colours as the canvas (1.646ms)
-✔ palette contrast (3.8035ms)
+  ✔ body text and secondary text reach 4.5:1 on every surface (0.5582ms)
+  ✔ paper text on an ink fill (pressed buttons, error notices, frame tabs) reaches 4.5:1 (0.0918ms)
+  ✔ links and every code token colour reach 4.5:1 on code and note fills (0.1179ms)
+  ✔ the selection colour and rules reach 3:1 against the sheet (non-text contrast) (0.0815ms)
+  ✔ the stylesheet uses the same colours as the canvas (1.1252ms)
+✔ palette contrast (2.7ms)
 ▶ mermaid flowchart parser
-  ✔ reads every direction keyword (2.4626ms)
-  ✔ maps every node shape (1.519ms)
-  ✔ reads link styles, markers and lengths (0.6319ms)
-  ✔ reads both label syntaxes, chains and ampersands (0.4949ms)
-  ✔ decodes labels without ever producing HTML (0.5226ms)
-  ✔ keeps ids with dashes and dots apart from links (0.1573ms)
-  ✔ splits statements on semicolons and ignores comments (0.2375ms)
-  ✔ nests subgraphs and links to them (0.794ms)
-  ✔ a node first mentioned outside joins the subgraph that lists it (0.2954ms)
-  ✔ reads the @{ shape } syntax (0.489ms)
-  ✔ warns about styling and click statements without failing (0.3493ms)
-  ✔ reports errors with the line and column (0.8556ms)
-  ✔ refuses sources over the size limit (15.131ms)
-  ✔ survives random damage without crashing (errors are MermaidErrors) (610.207ms)
-✔ mermaid flowchart parser (635.8246ms)
+  ✔ reads every direction keyword (1.9712ms)
+  ✔ maps every node shape (1.2574ms)
+  ✔ reads link styles, markers and lengths (0.4443ms)
+  ✔ reads both label syntaxes, chains and ampersands (0.4433ms)
+  ✔ decodes labels without ever producing HTML (0.4494ms)
+  ✔ keeps ids with dashes and dots apart from links (0.1571ms)
+  ✔ splits statements on semicolons and ignores comments (0.1687ms)
+  ✔ nests subgraphs and links to them (0.4263ms)
+  ✔ a node first mentioned outside joins the subgraph that lists it (0.2807ms)
+  ✔ reads the @{ shape } syntax (0.5102ms)
+  ✔ warns about styling and click statements without failing (0.2877ms)
+  ✔ reports errors with the line and column (0.8308ms)
+  ✔ refuses sources over the size limit (12.6136ms)
+  ✔ survives random damage without crashing (errors are MermaidErrors) (530.6105ms)
+✔ mermaid flowchart parser (551.8185ms)
 ▶ mermaid import and layout
-  ✔ imports the Ronin Swarm architecture diagram (4.0832ms)
-  ✔ lays out without overlaps and with frames around their contents (4.2649ms)
-  ✔ lays out a subgraph no link crosses on its own, in its own direction (1.9176ms)
-  ✔ keeps nested self-contained subgraphs inside their frames (0.7325ms)
-  ✔ inserts into a document that saves and reloads cleanly (8.2019ms)
-  ✔ names unsupported diagram types (0.1624ms)
-  ✔ reads the front-matter title and keeps line numbers (0.7072ms)
-✔ mermaid import and layout (20.3478ms)
+  ✔ imports the Ronin Swarm architecture diagram (3.7096ms)
+  ✔ lays out without overlaps and with frames around their contents (4.0144ms)
+  ✔ lays out a subgraph no link crosses on its own, in its own direction (1.6826ms)
+  ✔ keeps nested self-contained subgraphs inside their frames (0.7162ms)
+  ✔ inserts into a document that saves and reloads cleanly (6.8492ms)
+  ✔ names unsupported diagram types (0.1496ms)
+  ✔ reads the front-matter title and keeps line numbers (0.592ms)
+✔ mermaid import and layout (17.9597ms)
+▶ mermaid layout fallback
+  ✔ lays out a large chart that dagre cannot nest, flat, with a warning and frames around their members (160.788ms)
+✔ mermaid layout fallback (160.8737ms)
 ▶ mermaid sequence diagrams
-  ✔ parses participants, messages, notes and blocks (0.7549ms)
-  ✔ lays out lifelines with messages fixed to their rows (15.0102ms)
-  ✔ sizes notes to show their whole text, clear of the next lifeline (0.4498ms)
-  ✔ gives the sections of one block the same left and right edges (0.2312ms)
-  ✔ reports sequence errors with line numbers (0.1983ms)
-✔ mermaid sequence diagrams (16.8054ms)
+  ✔ parses participants, messages, notes and blocks (0.829ms)
+  ✔ lays out lifelines with messages fixed to their rows (16.0238ms)
+  ✔ sizes notes to show their whole text, clear of the next lifeline (0.4778ms)
+  ✔ gives the sections of one block the same left and right edges (0.2446ms)
+  ✔ reports sequence errors with line numbers (0.2213ms)
+✔ mermaid sequence diagrams (17.9884ms)
 ▶ service-status plugin
-  ✔ reads the fixture file and marks it as fixture data (2.4399ms)
-  ✔ rejects malformed files with a reason (0.8564ms)
-  ✔ keeps markup in names as plain text (0.1546ms)
-  ✔ is registered next to the built-in types and its defaults pass its own validator (0.5645ms)
-  ✔ refuses bad registrations (0.1796ms)
-  ✔ a drawing with damaged plugin data opens with the data reset and a warning (1.2137ms)
-✔ service-status plugin (6.4815ms)
+  ✔ reads the fixture file and marks it as fixture data (2.4881ms)
+  ✔ rejects malformed files with a reason (0.7563ms)
+  ✔ keeps markup in names as plain text (0.1269ms)
+  ✔ is registered next to the built-in types and its defaults pass its own validator (0.5054ms)
+  ✔ refuses bad registrations (0.2319ms)
+  ✔ a drawing with damaged plugin data opens with the data reset and a warning (1.0642ms)
+✔ service-status plugin (6.075ms)
 ▶ router: orthogonal
-  ✔ routes facing nodes with one straight segment (2.4118ms)
-  ✔ goes around an obstacle in the way without crossing it (0.6032ms)
-  ✔ finds a path through a corridor between obstacles (0.261ms)
-  ✔ keeps bends low: an L-shaped layout gets one bend (0.2535ms)
-  ✔ enters the target square to its side (0.2515ms)
-  ✔ falls back to a simple route when the target is walled in, and says so (0.8979ms)
-  ✔ routes self loops out and back on one side (0.2371ms)
-✔ router: orthogonal (6.0042ms)
+  ✔ routes facing nodes with one straight segment (2.0829ms)
+  ✔ goes around an obstacle in the way without crossing it (0.439ms)
+  ✔ finds a path through a corridor between obstacles (0.2193ms)
+  ✔ keeps bends low: an L-shaped layout gets one bend (0.1851ms)
+  ✔ enters the target square to its side (0.2016ms)
+  ✔ falls back to a simple route when the target is walled in, and says so (0.6065ms)
+  ✔ routes self loops out and back on one side (0.1657ms)
+✔ router: orthogonal (5.0387ms)
 ▶ router: curved and straight
-  ✔ a curved connector with clear sight is one Bézier leaving square to its side (0.7581ms)
-  ✔ a curved connector around an obstacle avoids its interior at the sample points (0.3885ms)
-  ✔ a straight connector runs outline to outline along the centre line (0.2644ms)
-✔ router: curved and straight (1.6111ms)
+  ✔ a curved connector with clear sight is one Bézier leaving square to its side (0.6187ms)
+  ✔ a curved connector around an obstacle avoids its interior at the sample points (0.4959ms)
+  ✔ a straight connector runs outline to outline along the centre line (0.3517ms)
+✔ router: curved and straight (1.7146ms)
 ▶ router: helpers
-  ✔ chooses facing sides by the larger gap (0.1375ms)
-  ✔ finds outline points of non-rectangular shapes (0.1759ms)
-✔ router: helpers (0.3885ms)
+  ✔ chooses facing sides by the larger gap (0.1402ms)
+  ✔ finds outline points of non-rectangular shapes (0.1549ms)
+✔ router: helpers (0.3716ms)
 ▶ file format
-  ✔ round-trips a document exactly (8.6182ms)
-  ✔ refuses text that is not JSON (a truncated file) with a clear message (0.5851ms)
-  ✔ refuses other JSON files (0.1195ms)
-  ✔ refuses files from a newer version and says nothing was changed (0.2902ms)
-  ✔ refuses version numbers that are not whole numbers from 1 (version 1 is the first format) (0.6022ms)
-  ✔ names the place of a wrong-typed field (0.6138ms)
-  ✔ refuses non-finite numbers, negative sizes and invalid ids (0.5526ms)
-  ✔ repairs dangling references with warnings instead of failing (0.4301ms)
-  ✔ cuts frame loops and parents that are not frames (0.3169ms)
-  ✔ handles a long chain of nested frames in linear time (48.8726ms)
-  ✔ resets invalid data of a known type with a warning (0.6153ms)
-  ✔ keeps nodes of types that are not installed, with their data, and drops prototype keys (0.4281ms)
-  ✔ dissolves groups with fewer than two members (0.3456ms)
-  ✔ fills missing meta fields with defaults and warns (0.3646ms)
-  ✔ refuses bad image assets (0.6287ms)
-  ✔ survives random damage: every mutation either loads consistently or fails with DocumentError (16.5378ms)
-  ✔ serialize produces the declared shape (0.2629ms)
-✔ file format (81.448ms)
+  ✔ round-trips a document exactly (9.2926ms)
+  ✔ refuses text that is not JSON (a truncated file) with a clear message (0.7165ms)
+  ✔ refuses other JSON files (0.1301ms)
+  ✔ refuses files from a newer version and says nothing was changed (0.2712ms)
+  ✔ refuses version numbers that are not whole numbers from 1 (version 1 is the first format) (0.635ms)
+  ✔ names the place of a wrong-typed field (0.723ms)
+  ✔ refuses non-finite numbers, negative sizes and invalid ids (0.5478ms)
+  ✔ repairs dangling references with warnings instead of failing (0.4167ms)
+  ✔ cuts frame loops and parents that are not frames (0.2933ms)
+  ✔ handles a long chain of nested frames in linear time (37.4639ms)
+  ✔ resets invalid data of a known type with a warning (0.757ms)
+  ✔ keeps nodes of types that are not installed, with their data, and drops prototype keys (0.4865ms)
+  ✔ dissolves groups with fewer than two members (0.3356ms)
+  ✔ fills missing meta fields with defaults and warns (0.2441ms)
+  ✔ refuses bad image assets (0.4706ms)
+  ✔ survives random damage: every mutation either loads consistently or fails with DocumentError (10.9009ms)
+  ✔ serialize produces the declared shape (0.1983ms)
+✔ file format (65.1392ms)
 ▶ DocStore transactions
-  ✔ applies a transaction and records one undo step (3.3066ms)
-  ✔ undo and redo restore the exact objects (0.3894ms)
-  ✔ a new edit clears the redo stack (0.2279ms)
-  ✔ rolls back every change when the transaction throws (0.5935ms)
-  ✔ refuses nodes on a missing layer and invalid rectangles (3.346ms)
-  ✔ merges consecutive transactions with the same merge key (0.4114ms)
-  ✔ breakMerge stops merging (0.1903ms)
-  ✔ drops no-op changes and records nothing for an empty transaction (0.2222ms)
-  ✔ keeps the edge and child indexes in step through undo and redo (0.8716ms)
-  ✔ notifies listeners with the source of each change (0.4137ms)
-  ✔ a transaction with record: false changes the document without an undo step (0.1724ms)
-  ✔ caps the history (1.1585ms)
-✔ DocStore transactions (12.5988ms)
+  ✔ applies a transaction and records one undo step (3.3289ms)
+  ✔ undo and redo restore the exact objects (0.3233ms)
+  ✔ a new edit clears the redo stack (0.1848ms)
+  ✔ rolls back every change when the transaction throws (0.4484ms)
+  ✔ refuses nodes on a missing layer and invalid rectangles (3.0013ms)
+  ✔ merges consecutive transactions with the same merge key (0.3145ms)
+  ✔ breakMerge stops merging (0.1947ms)
+  ✔ drops no-op changes and records nothing for an empty transaction (0.2273ms)
+  ✔ keeps the edge and child indexes in step through undo and redo (0.7206ms)
+  ✔ notifies listeners with the source of each change (0.29ms)
+  ✔ a transaction with record: false changes the document without an undo step (0.1395ms)
+  ✔ caps the history (1.0751ms)
+✔ DocStore transactions (11.3597ms)
 ▶ text flow
-  ✔ wraps words at the width and keeps every word (1.3281ms)
-  ✔ breaks a word longer than the line between characters (0.4461ms)
-  ✔ breaks a 10,000-character word with few measurements and never splits a surrogate pair (6.9235ms)
-  ✔ honours hard line breaks and a maximum height (0.1575ms)
-  ✔ centres lines when asked (0.128ms)
-  ✔ caches measurements (0.1475ms)
-✔ text flow (10.1801ms)
+  ✔ wraps words at the width and keeps every word (1.0214ms)
+  ✔ breaks a word longer than the line between characters (0.2945ms)
+  ✔ breaks a 10,000-character word with few measurements and never splits a surrogate pair (5.1381ms)
+  ✔ honours hard line breaks and a maximum height (0.2776ms)
+  ✔ centres lines when asked (0.1249ms)
+  ✔ caches measurements (0.1493ms)
+✔ text flow (7.7851ms)
 ▶ markdown notes are sanitised by construction
-  ✔ shows raw HTML as literal text and never as markup (8.6969ms)
-  ✔ drops javascript:, data: and relative link targets but keeps the text (8.2212ms)
-  ✔ never loads images: only their alt text is shown (1.8132ms)
-  ✔ decodes entities to plain characters (0.4474ms)
-  ✔ vets link targets (0.0968ms)
-  ✔ lays out headings, lists, task lists, quotes, rules, code and tables (10.073ms)
-  ✔ cuts content at the maximum height and says so (0.4044ms)
-  ✔ survives hostile input sizes (24.2211ms)
-✔ markdown notes are sanitised by construction (54.4453ms)
+  ✔ shows raw HTML as literal text and never as markup (7.5528ms)
+  ✔ drops javascript:, data: and relative link targets but keeps the text (7.195ms)
+  ✔ never loads images: only their alt text is shown (1.635ms)
+  ✔ decodes entities to plain characters (0.3751ms)
+  ✔ vets link targets (0.0747ms)
+  ✔ lays out headings, lists, task lists, quotes, rules, code and tables (10.1845ms)
+  ✔ cuts content at the maximum height and says so (0.3893ms)
+  ✔ survives hostile input sizes (22.6347ms)
+✔ markdown notes are sanitised by construction (50.4461ms)
 ▶ code blocks
-  ✔ normalises language names (0.4577ms)
-  ✔ colours tokens and keeps the text exactly (1.0988ms)
-  ✔ lays out a gutter with line numbers (0.2937ms)
-  ✔ plain text keeps markup characters as text (0.0652ms)
-✔ code blocks (2.1199ms)
+  ✔ normalises language names (0.2165ms)
+  ✔ colours tokens and keeps the text exactly (1.9544ms)
+  ✔ lays out a gutter with line numbers (0.2413ms)
+  ✔ plain text keeps markup characters as text (0.0734ms)
+✔ code blocks (2.6439ms)
 ▶ viewport
-  ✔ scrolls the shortest way to show a rectangle, and not at all when it is in view (0.5738ms)
-  ✔ keeps clear of panels given as insets and centres what is larger than the view (0.104ms)
-  ✔ fits bounds inside the area the insets leave (0.1163ms)
-✔ viewport (1.5121ms)
+  ✔ scrolls the shortest way to show a rectangle, and not at all when it is in view (0.6782ms)
+  ✔ keeps clear of panels given as insets and centres what is larger than the view (0.1046ms)
+  ✔ fits bounds inside the area the insets leave (0.1137ms)
+✔ viewport (1.7328ms)
 ▶ connector labels
-  ✔ boxes a short label tightly, centred on the line (3.5858ms)
-  ✔ has no box for an empty label (0.1198ms)
-✔ connector labels (3.8269ms)
+  ✔ boxes a short label tightly, centred on the line (2.7807ms)
+  ✔ has no box for an empty label (0.1022ms)
+✔ connector labels (2.9917ms)
 ▶ label ground
-  ✔ is the sheet itself outside frames and lightens once per filled frame (0.8205ms)
-✔ label ground (0.9759ms)
-ℹ tests 122
-ℹ suites 21
-ℹ pass 122
+  ✔ is the sheet itself outside frames and lightens once per filled frame (0.2238ms)
+✔ label ground (0.3143ms)
+ℹ tests 123
+ℹ suites 22
+ℹ pass 123
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 893.9176
+ℹ duration_ms 959.886
 
 ==== e2e: node --test --test-concurrency=1 --test-reporter=spec tests/e2e/*.e2e.test.mjs
 ▶ drawing through the UI
-  ✔ creates boxes, connects them, groups them, and undoes and redoes each step (810.2646ms)
-  ✔ edits a label in place, moves with the arrow keys and walks nodes with Tab (381.9888ms)
-✔ drawing through the UI (1572.2027ms)
+  ✔ creates boxes, connects them, groups them, and undoes and redoes each step (898.8256ms)
+  ✔ edits a label in place, moves with the arrow keys and walks nodes with Tab (415.808ms)
+✔ drawing through the UI (1697.3797ms)
+▶ accessibility
+  ✔ gives every control a name in the accessibility tree, in every panel and dialog (568.7831ms)
+✔ accessibility (568.9779ms)
 ▶ persistence
-  ✔ autosaves to IndexedDB, survives a reload, and saves and opens a file (1433.7725ms)
-  ✔ refuses damaged files and keeps the open drawing (429.8779ms)
-✔ persistence (1864.0734ms)
+  ✔ autosaves to IndexedDB, survives a reload, and saves and opens a file (1527.1149ms)
+  ✔ refuses damaged files and keeps the open drawing (461.8458ms)
+✔ persistence (1989.3568ms)
 ▶ Mermaid import
-  ✔ imports a flowchart from the drawer and shows errors with line and column (1158.9098ms)
-  ✔ imports a sequence diagram file through Load .mmd (339.2718ms)
-✔ Mermaid import (1498.5894ms)
+  ✔ imports a flowchart from the drawer and shows errors with line and column (1113.7253ms)
+  ✔ imports a sequence diagram file through Load .mmd (326.6862ms)
+✔ Mermaid import (1440.8556ms)
 ▶ export
-  ✔ exports a well-formed SVG with text escaped, a PNG at the chosen scale, and refuses oversized PNGs (1312.2241ms)
-✔ export (1312.5143ms)
+  ✔ exports a well-formed SVG with text escaped, a PNG at the chosen scale, and refuses oversized PNGs (1268.6321ms)
+✔ export (1268.9036ms)
 ▶ layers
-  ✔ adds a layer, hides it, locks it, reorders it, and a locked layer ignores clicks (351.9508ms)
-✔ layers (352.2062ms)
+  ✔ adds a layer, hides it, locks it, reorders it, and a locked layer ignores clicks (405.7692ms)
+✔ layers (405.9979ms)
 ▶ plugins and notes
-  ✔ feeds the service-status node from a JSON file and rejects a bad one (330.5149ms)
-  ✔ never fetches what notes, labels or imports point at (914.3062ms)
-✔ plugins and notes (1245.1544ms)
+  ✔ feeds the service-status node from a JSON file and rejects a bad one (332.7126ms)
+  ✔ never fetches what notes, labels or imports point at (960.5868ms)
+✔ plugins and notes (1293.5934ms)
 ▶ single-file build
-  ✔ opens from disk (file://) with its CSP and draws (235.0159ms)
-✔ single-file build (235.2524ms)
-ℹ tests 11
-ℹ suites 7
-ℹ pass 11
+  ✔ opens from disk (file://) with its CSP and draws (249.2994ms)
+✔ single-file build (249.4742ms)
+ℹ tests 12
+ℹ suites 8
+ℹ pass 12
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 8498.8309
+ℹ duration_ms 9341.9523
 
