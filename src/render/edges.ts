@@ -34,9 +34,26 @@ export interface EdgeLabel {
   runs: TextRun[];
 }
 
+/** Where a label sits: the middle of the longest straight segment (clear of corners), or the middle of a curve. */
+export function labelAnchor(route: Route): Point {
+  if (route.kind === "curved" || route.points.length < 2) return pointAlongPolyline(route.points, 0.5).point;
+  let best = 0;
+  let at = route.points[0]!;
+  for (let i = 1; i < route.points.length; i++) {
+    const a = route.points[i - 1]!;
+    const b = route.points[i]!;
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (len > best + 0.5) {
+      best = len;
+      at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+  }
+  return at;
+}
+
 export function edgeLabel(edge: CanvasEdge, route: Route, m: Measurer): EdgeLabel | null {
   if (!edge.label) return null;
-  const mid = pointAlongPolyline(route.points, 0.5).point;
+  const mid = labelAnchor(route);
   const r = flowText([{ text: edge.label, font: EDGE_LABEL_FONT, ink: "ink2" }], m, { x: 0, y: 0, maxWidth: 180, lineHeight: 1.25, align: "center" });
   const w = Math.max(...r.runs.map((x) => x.x + x.w), 0) - Math.min(...r.runs.map((x) => x.x), 0);
   const minX = Math.min(...r.runs.map((x) => x.x), 0);

@@ -1,0 +1,11 @@
+{
+  "fixture": true,
+  "note": "Fixture data for the Ronin Canvas example plugin. These services and numbers are made up; this is not a live system.",
+  "services": [
+    { "name": "api-gateway", "status": "up", "detail": "p95 84 ms" },
+    { "name": "auth-service", "status": "up", "detail": "p95 31 ms" },
+    { "name": "orders-service", "status": "degraded", "detail": "queue 1.2k" },
+    { "name": "billing-worker", "status": "down", "detail": "exit 137" },
+    { "name": "search-indexer", "status": "unknown", "detail": "no report" }
+  ]
+}

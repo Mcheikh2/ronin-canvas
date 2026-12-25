@@ -26,6 +26,21 @@ describe("text flow", () => {
     assert.equal(r.runs.map((x) => x.text).join(""), "x".repeat(80));
   });
 
+  it("breaks a 10,000-character word with few measurements and never splits a surrogate pair", () => {
+    let calls = 0;
+    const counting = { width: (t: string, f: Parameters<typeof m.width>[1]) => (calls++, m.width(t, f)) };
+    const word = "[".repeat(5000) + "x" + "]".repeat(5000);
+    const r = flowText([{ text: word, font: body, ink: "ink" }], counting, { x: 0, y: 0, maxWidth: 200, lineHeight: 1.4 });
+    assert.equal(r.runs.map((x) => x.text).join(""), word);
+    for (const run of r.runs) assert.ok(run.x + run.w <= 200.01);
+    // A linear scan needed millions of measurements here; the search needs a few dozen per line.
+    assert.ok(calls < r.lines * 40, `${calls} measurements for ${r.lines} lines`);
+    const emoji = "\u{1F4E6}".repeat(40);
+    const e = flowText([{ text: emoji, font: body, ink: "ink" }], m, { x: 0, y: 0, maxWidth: 45, lineHeight: 1.4 });
+    for (const run of e.runs) assert.ok(!/[\uD800-\uDBFF]$/.test(run.text) && !/^[\uDC00-\uDFFF]/.test(run.text), `split pair in ${JSON.stringify(run.text)}`);
+    assert.equal(e.runs.map((x) => x.text).join(""), emoji);
+  });
+
   it("honours hard line breaks and a maximum height", () => {
     const r = flowText([{ text: "a\nb\nc\nd\ne", font: body, ink: "ink" }], m, { x: 0, y: 0, maxWidth: 100, lineHeight: 1.5, maxY: 40 });
     assert.equal(r.truncated, true);
@@ -134,6 +149,9 @@ describe("markdown notes are sanitised by construction", () => {
   it("survives hostile input sizes", () => {
     const l = layoutMarkdown("[".repeat(5000) + "x" + "]".repeat(5000), 200, m, 400);
     assert.ok(l.runs.length > 0);
+    // marked overflows its stack on 5,000 nested quotes; the note falls back to plain text.
+    const q = layoutMarkdown("> ".repeat(5000) + "deep", 200, m, 400);
+    assert.ok(q.runs.length > 0);
   });
 });
 

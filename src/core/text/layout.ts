@@ -113,6 +113,35 @@ export interface FlowResult {
 }
 
 /**
+ * The longest prefix of `text` (at least one character) no wider than `room`. Text width grows with
+ * length, so an exponential probe followed by a binary search needs O(log n) measurements: a linear
+ * scan made a 10,000-character word take half a minute to lay out. A surrogate pair is never split.
+ */
+export function fittingPrefix(text: string, f: FontSpec, room: number, m: Measurer): number {
+  const fits = (n: number) => m.width(text.slice(0, n), f) <= room;
+  if (text.length <= 1 || !fits(1)) return Math.min(1, text.length);
+  let lo = 1;
+  let hi = 2;
+  while (hi < text.length && fits(hi)) {
+    lo = hi;
+    hi *= 2;
+  }
+  hi = Math.min(hi, text.length);
+  if (fits(hi)) lo = hi;
+  else {
+    // fits(lo) holds and fits(hi) does not.
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+  }
+  const last = text.charCodeAt(lo - 1);
+  if (lo > 1 && lo < text.length && last >= 0xd800 && last <= 0xdbff) lo--;
+  return lo;
+}
+
+/**
  * Greedy line filling. Words longer than the line are broken between characters. Leading spaces of a line
  * are dropped. Runs of the same style on one line are merged.
  */
@@ -206,8 +235,7 @@ export function flowText(spans: readonly Span[], m: Measurer, opt: FlowOptions):
     // Break a long word between characters.
     let rest = p.text;
     while (rest.length && !truncated) {
-      let n = rest.length;
-      while (n > 1 && m.width(rest.slice(0, n), p.span.font) > avail() - lineWidth + 0.01) n--;
+      const n = fittingPrefix(rest, p.span.font, avail() - lineWidth + 0.01, m);
       if (n === 1 && lineWidth > 0 && m.width(rest.slice(0, 1), p.span.font) > avail() - lineWidth) {
         flush(false);
         continue;
