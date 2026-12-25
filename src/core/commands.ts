@@ -23,6 +23,19 @@ function nextZ(store: DocStore, layer: Id): number {
   return store.topZ(layer, "node");
 }
 
+/**
+ * Frames before the nodes inside them, so that a node a selected frame carries is placed after the
+ * frame has moved, whatever the order of the selection.
+ */
+function outerFirst(store: DocStore, nodes: CanvasNode[]): CanvasNode[] {
+  const depth = (n: CanvasNode): number => {
+    let d = 0;
+    for (let p = n.parent; p && d <= store.nodes.size; p = store.nodes.get(p)?.parent ?? null) d++;
+    return d;
+  };
+  return nodes.map((n) => ({ n, d: depth(n) })).sort((a, b) => a.d - b.d).map((e) => e.n);
+}
+
 function nextEdgeZ(store: DocStore, layer: Id): number {
   return store.topZ(layer, "edge");
 }
@@ -371,17 +384,19 @@ export function align(store: DocStore, ids: Iterable<Id>, mode: AlignMode, optio
   const minY = Math.min(...nodes.map((n) => n.y));
   const maxY = Math.max(...nodes.map((n) => n.y + n.h));
   store.transact(`Align ${mode}`, (tx) => {
-    for (const n of nodes) {
-      let { x, y } = n;
+    for (const n of outerFirst(store, nodes)) {
+      // Where it is now: a selected frame aligned before it may have carried it.
+      const cur = tx.node(n.id)!;
+      let { x, y } = cur;
       if (mode === "left") x = minX;
       if (mode === "right") x = maxX - n.w;
       if (mode === "center") x = (minX + maxX) / 2 - n.w / 2;
       if (mode === "top") y = minY;
       if (mode === "bottom") y = maxY - n.h;
       if (mode === "middle") y = (minY + maxY) / 2 - n.h / 2;
-      if (x !== n.x || y !== n.y) {
-        const dx = x - n.x;
-        const dy = y - n.y;
+      if (x !== cur.x || y !== cur.y) {
+        const dx = x - cur.x;
+        const dy = y - cur.y;
         tx.patchNode(n.id, { x, y });
         for (const d of store.descendantsOf(n.id)) {
           const dn = tx.node(d)!;
@@ -402,18 +417,24 @@ export function distribute(store: DocStore, ids: Iterable<Id>, axis: "horizontal
   const span = horizontal ? last.x + last.w - first.x : last.y + last.h - first.y;
   const sizes = nodes.reduce((s, n) => s + (horizontal ? n.w : n.h), 0);
   const gap = (span - sizes) / (nodes.length - 1);
+  const target = new Map<Id, number>();
+  let pos = horizontal ? first.x : first.y;
+  for (const n of nodes) {
+    target.set(n.id, pos);
+    pos += (horizontal ? n.w : n.h) + gap;
+  }
   store.transact(`Distribute ${axis}ly`, (tx) => {
-    let pos = horizontal ? first.x : first.y;
-    for (const n of nodes) {
-      const delta = pos - (horizontal ? n.x : n.y);
+    for (const n of outerFirst(store, nodes)) {
+      // Where it is now: a selected frame placed before it may have carried it.
+      const cur = tx.node(n.id)!;
+      const delta = target.get(n.id)! - (horizontal ? cur.x : cur.y);
       if (delta !== 0) {
-        tx.patchNode(n.id, horizontal ? { x: n.x + delta } : { y: n.y + delta });
+        tx.patchNode(n.id, horizontal ? { x: cur.x + delta } : { y: cur.y + delta });
         for (const d of store.descendantsOf(n.id)) {
           const dn = tx.node(d)!;
           tx.patchNode(d, horizontal ? { x: dn.x + delta } : { y: dn.y + delta });
         }
       }
-      pos += (horizontal ? n.w : n.h) + gap;
     }
   }, options);
 }

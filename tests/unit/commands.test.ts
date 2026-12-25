@@ -253,6 +253,35 @@ describe("commands: order, layers, alignment", () => {
     distribute(s, ["a", "b", "c"], "horizontal");
     assert.deepEqual(["a", "b", "c"].map((id) => s.nodes.get(id)!.x), [0, 200, 400]);
   });
+
+  it("aligns and distributes a frame and nodes inside it the same way in any selection order (review, wave 2)", () => {
+    // Frame f holds frame g, which holds box e; box d is outside, to the left and below.
+    const scene = () => {
+      const s = fresh();
+      addNode(s, { id: "f", type: "frame", layer: L, x: 200, y: 0, w: 400, h: 300 });
+      addNode(s, { id: "g", type: "frame", layer: L, x: 300, y: 40, w: 200, h: 200, parent: "f" });
+      box(s, "e", 320, 80, 80, 40);
+      box(s, "d", 0, 400, 100, 60);
+      assert.equal(s.nodes.get("g")!.parent, "f");
+      assert.equal(s.nodes.get("e")!.parent, "g");
+      return s;
+    };
+    const xs = (s: DocStore) => ["f", "g", "e", "d"].map((id) => s.nodes.get(id)!.x);
+    // Before the fix (0.1.0) a node was shifted from where it was before the command, not from where the
+    // outer frame had carried it: e ended at x -180, and with g selected first, g at -200, outside f.
+    for (const order of [["f", "g", "d"], ["g", "f", "d"], ["d", "g", "f"]]) {
+      const s = scene();
+      align(s, order, "left");
+      assert.deepEqual(xs(s), [0, 0, 20, 0], `align left, order ${order}`);
+    }
+    const spread = new Set<string>();
+    for (const order of [["f", "g", "d"], ["g", "f", "d"], ["d", "g", "f"]]) {
+      const s = scene();
+      distribute(s, order, "vertical");
+      spread.add(JSON.stringify(["f", "g", "e", "d"].map((id) => s.nodes.get(id)!.y)));
+    }
+    assert.equal(spread.size, 1, `distribute gave different results: ${[...spread].join(" / ")}`);
+  });
 });
 
 describe("commands: fragments", () => {
