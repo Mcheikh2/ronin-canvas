@@ -52,7 +52,8 @@ async function open(browser, hash, waitFor) {
   const shownAt = await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))));
   const t = await page.evaluate(() => {
     const nav = performance.getEntriesByType("navigation")[0];
-    return { dcl: nav.domContentLoadedEventEnd, readyAt: window.__readyAt, readyMs: window.roninCanvas.readyMs };
+    const store = window.roninCanvas.app.store;
+    return { dcl: nav.domContentLoadedEventEnd, readyAt: window.__readyAt, readyMs: window.roninCanvas.readyMs, nodes: store.nodes.size, edges: store.edges.size };
   });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("HeapProfiler.collectGarbage");
@@ -71,8 +72,8 @@ const problems = [];
 try {
   const scenarios = [
     { name: "empty drawing", hash: "", waitFor: null },
-    { name: "Ronin Swarm example (30 nodes)", hash: "#example=swarm", waitFor: "window.roninCanvas && window.roninCanvas.app.store.nodes.size > 20" },
-    { name: "stress example (10,100 nodes, 20,000 connectors)", hash: "#example=stress", waitFor: "window.roninCanvas && window.roninCanvas.app.store.nodes.size > 10000" },
+    { name: "Ronin Swarm example", hash: "#example=swarm", waitFor: "window.roninCanvas && window.roninCanvas.app.store.nodes.size > 20" },
+    { name: "stress example", hash: "#example=stress", waitFor: "window.roninCanvas && window.roninCanvas.app.store.nodes.size > 10000" },
   ];
   for (const sc of scenarios) {
     const rows = [];
@@ -83,6 +84,8 @@ try {
       await o.ctx.close();
     }
     results.startup[sc.name] = {
+      nodes: rows[0].nodes,
+      connectors: rows[0].edges,
       domContentLoadedMs: median(rows.map((r) => r.dcl)),
       readyMs: median(rows.map((r) => r.readyAt)),
       appStartMs: median(rows.map((r) => r.readyMs)),
@@ -146,7 +149,7 @@ const f = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "not recorded");
 console.log(`\nChrome ${results.chrome}, ${results.cpu} (${results.cores} logical cores), ${results.memGb} GB, ${results.platform}; median of ${RUNS} runs\n`);
 console.log("| Startup | DOMContentLoaded | ready | app start | first frame | JS heap after GC |");
 console.log("| --- | ---: | ---: | ---: | ---: | ---: |");
-for (const [k, v] of Object.entries(results.startup)) console.log(`| ${k} | ${f(v.domContentLoadedMs)} ms | ${f(v.readyMs)} ms | ${f(v.appStartMs)} ms | ${f(v.firstFrameMs)} ms | ${f(v.heapMb)} MB |`);
+for (const [k, v] of Object.entries(results.startup)) console.log(`| ${k} (${v.nodes.toLocaleString("en")} nodes, ${v.connectors.toLocaleString("en")} connectors) | ${f(v.domContentLoadedMs)} ms | ${f(v.readyMs)} ms | ${f(v.appStartMs)} ms | ${f(v.firstFrameMs)} ms | ${f(v.heapMb)} MB |`);
 console.log("\n| Operation | time | size |");
 console.log("| --- | ---: | --- |");
 for (const [k, v] of Object.entries(results.operations)) {

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-25T15:00:03.491Z",
+  "date": "2026-12-25T15:44:28.852Z",
   "runs": 5,
   "chrome": "159.0.8154.113",
   "cpu": "AMD Ryzen 9 7900X 12-Core Processor            ",
@@ -8,53 +8,59 @@
   "platform": "win32 10.0.26300",
   "startup": {
     "empty drawing": {
-      "domContentLoadedMs": 83.40000000596046,
-      "readyMs": 107.40000000596046,
-      "appStartMs": 50.099999994039536,
-      "firstFrameMs": 149,
-      "heapMb": 3.1270217895507812
+      "nodes": 0,
+      "connectors": 0,
+      "domContentLoadedMs": 76.90000000596046,
+      "readyMs": 102.79999999701977,
+      "appStartMs": 49.900000005960464,
+      "firstFrameMs": 148.59999999403954,
+      "heapMb": 3.1459579467773438
     },
-    "Ronin Swarm example (30 nodes)": {
-      "domContentLoadedMs": 80.3999999910593,
-      "readyMs": 125.20000000298023,
-      "appStartMs": 53.29999999701977,
-      "firstFrameMs": 188.29999999701977,
-      "heapMb": 5.255725860595703
+    "Ronin Swarm example": {
+      "nodes": 29,
+      "connectors": 14,
+      "domContentLoadedMs": 83.59999999403954,
+      "readyMs": 131.59999999403954,
+      "appStartMs": 53.099999994039536,
+      "firstFrameMs": 197.8999999910593,
+      "heapMb": 5.271656036376953
     },
-    "stress example (10,100 nodes, 20,000 connectors)": {
-      "domContentLoadedMs": 81.59999999403954,
-      "readyMs": 117.79999999701977,
-      "appStartMs": 52.8999999910593,
-      "firstFrameMs": 222.5,
-      "heapMb": 12.878108978271484
+    "stress example": {
+      "nodes": 10100,
+      "connectors": 20000,
+      "domContentLoadedMs": 83.1000000089407,
+      "readyMs": 121.40000000596046,
+      "appStartMs": 54.3999999910593,
+      "firstFrameMs": 242.40000000596046,
+      "heapMb": 12.904987335205078
     }
   },
   "operations": {
     "autosave of the 10k drawing (serialise + IndexedDB write)": {
-      "ms": 39.20000000298023,
+      "ms": 43.5,
       "bytes": 6870653
     },
     "open the 10k drawing's JSON (parse + validate + replace)": {
-      "ms": 99.5,
+      "ms": 119.5,
       "bytes": 6870653,
       "ok": true
     },
     "SVG export of the 10k drawing (text, no embedded fonts)": {
-      "ms": 524.5999999940395,
+      "ms": 742.5999999940395,
       "bytes": 9029823
     },
     "Mermaid import: examples/mermaid/ronin-canvas-modules.mmd": {
-      "ms": 15.200000002980232,
+      "ms": 21,
       "nodes": 18,
       "edges": 15
     },
     "Mermaid import: examples/mermaid/autosave-sequence.mmd": {
-      "ms": 4.9000000059604645,
+      "ms": 6.799999997019768,
       "nodes": 4,
       "edges": 7
     },
     "Mermaid import: generated flowchart (300 nodes, 4 subgraphs)": {
-      "ms": 119.59999999403954,
+      "ms": 172,
       "nodes": 300,
       "edges": 300
     }

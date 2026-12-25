@@ -111,20 +111,23 @@ protocol after a forced garbage collection.
 
 | Startup | DOMContentLoaded | ready | app start | first frame | JS heap after GC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| empty drawing | 83.4 ms | 107.4 ms | 50.1 ms | 149.0 ms | 3.1 MB |
-| Ronin Swarm example (30 nodes) | 80.4 ms | 125.2 ms | 53.3 ms | 188.3 ms | 5.3 MB |
-| stress example (10,100 nodes, 20,000 connectors) | 81.6 ms | 117.8 ms | 52.9 ms | 222.5 ms | 12.9 MB |
+| empty drawing | 76.9 ms | 102.8 ms | 49.9 ms | 148.6 ms | 3.1 MB |
+| Ronin Swarm example (29 nodes, 14 connectors) | 83.6 ms | 131.6 ms | 53.1 ms | 197.9 ms | 5.3 MB |
+| stress example (10,100 nodes, 20,000 connectors) | 83.1 ms | 121.4 ms | 54.4 ms | 242.4 ms | 12.9 MB |
 
 | Operation (in the page, 10,100-node drawing open) | time | size |
 | --- | ---: | --- |
-| autosave (serialise + one IndexedDB write) | 39.2 ms | 6.55 MB of JSON |
-| open that JSON again (parse + validate + keep the previous drawing + replace + fit) | 99.5 ms | 6.55 MB |
-| SVG export, text only, no embedded fonts | 524.6 ms | 8.61 MB |
-| Mermaid import, `examples/mermaid/ronin-canvas-modules.mmd` | 15.2 ms | 18 nodes, 15 connectors |
-| Mermaid import, `examples/mermaid/autosave-sequence.mmd` | 4.9 ms | 4 participants, 7 messages |
-| Mermaid import, generated flowchart | 119.6 ms | 300 nodes, 300 links, 4 subgraphs |
+| autosave (serialise + one IndexedDB write) | 43.5 ms | 6.55 MB of JSON |
+| open that JSON again (parse + validate + keep the previous drawing + replace + fit) | 119.5 ms | 6.55 MB |
+| SVG export, text only, no embedded fonts | 742.6 ms | 8.61 MB |
+| Mermaid import, `examples/mermaid/ronin-canvas-modules.mmd` | 21.0 ms | 18 nodes, 15 connectors |
+| Mermaid import, `examples/mermaid/autosave-sequence.mmd` | 6.8 ms | 4 participants, 7 messages |
+| Mermaid import, generated flowchart | 172.0 ms | 300 nodes, 300 links, 4 subgraphs |
 
-That is about 170 MB/s for autosave serialisation and 66 MB/s for opening a file. The generated
+That is about 150 MB/s for autosave serialisation and 55 MB/s for opening a file. The machine was
+shared with other build processes while this ran, and these timings move with that load: an earlier
+run of the same script on the same day measured 10 to 30% less for the operations (for example 524.6 ms
+for the SVG export and 99.5 ms for opening the file), with the same startup times within 10%. The generated
 300-node chart is the case where dagre fails on nested subgraphs and the import falls back to a flat
 layout (see `docs/MERMAID.md`); the time includes both attempts.
 
