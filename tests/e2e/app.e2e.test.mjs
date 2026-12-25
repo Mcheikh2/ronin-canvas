@@ -436,6 +436,55 @@ describe("plugins and notes", () => {
   });
 });
 
+describe("tools", () => {
+  it("places a note, a code block, text and a lifeline by hand, draws a frame, and a box placed in the frame moves with it", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    const place = async (key, x, y, text) => {
+      await page.keyboard.press(key);
+      const p = await hostPoint(page, x, y);
+      await page.mouse.click(p.x, p.y);
+      await page.keyboard.type(text);
+      await page.keyboard.press("Escape"); // commits the text
+      await page.keyboard.press("Escape"); // clears the selection
+    };
+    await place("n", 140, 120, "# Plan\n\n- [x] draw");
+    await place("k", 520, 120, "SELECT 1;");
+    await place("t", 760, 560, "Free text");
+    await place("l", 960, 120, "Client");
+    const typed = await inApp(page, (app) => [...app.store.nodes.values()].map((n) => [n.type, n.text]).sort());
+    assert.deepEqual(typed, [["code", "SELECT 1;"], ["lifeline", "Client"], ["note", "# Plan\n\n- [x] draw"], ["text", "Free text"]]);
+
+    // A frame is drawn by dragging; a box placed inside it becomes its child and moves with it.
+    await page.keyboard.press("f");
+    const a = await hostPoint(page, 100, 320);
+    const b = await hostPoint(page, 500, 720);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+    const frame = await inApp(page, (app) => [...app.store.nodes.values()].find((n) => n.type === "frame"));
+    assert.ok(frame && Math.abs(frame.w - 400) <= 10 && Math.abs(frame.h - 400) <= 10, `frame ${JSON.stringify(frame && [frame.w, frame.h])}`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("b");
+    const c = await hostPoint(page, 300, 520);
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.type("Inside");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    const box = () => inApp(page, (app) => [...app.store.nodes.values()].find((n) => n.text === "Inside"));
+    const b0 = await box();
+    assert.equal(b0.parent, frame.id);
+    await inApp(page, (app, id) => app.selection.set([id]), frame.id);
+    await page.keyboard.press("ArrowRight");
+    assert.equal((await box()).x, b0.x + 10, "the frame carries its box");
+    await page.keyboard.press("Control+z");
+    assert.equal((await box()).x, b0.x);
+    assertClean(s);
+    });
+  });
+});
+
 describe("inspector", () => {
   it("edits the title block, a connector's route, line, marker and label, reverses it, and aligns two boxes", async () => {
     await session(browser, {}, async (s) => {

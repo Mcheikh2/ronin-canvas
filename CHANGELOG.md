@@ -30,5 +30,5 @@ First release.
 - Keyboard navigation of nodes (Tab, Alt+arrows), live-region announcements, a shortcut list.
 - Strict Content Security Policy in the build (`connect-src 'none'`) and a single-file build that runs
   from disk.
-- Tests: 123 unit tests, 19 end-to-end tests in the installed Chrome, a scripted renderer benchmark and
+- Tests: 123 unit tests, 20 end-to-end tests in the installed Chrome, a scripted renderer benchmark and
   app metrics.
