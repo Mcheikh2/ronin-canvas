@@ -48,6 +48,18 @@ const ARROWS: ReadonlyArray<{ token: string; line: LineStyle; end: Marker; start
   { token: "->", line: "solid", end: "none", start: "none" },
 ];
 
+/**
+ * Splits `name as label` at the first " as " between whitespace, in linear time: the look-behind lets the
+ * whitespace run match only where it starts. The former /^(.+?)(?:\s+as\s+(.+))?$/ tried every split of a
+ * long run of spaces and took 30 s on a line of 190,000 spaces. `text` is trimmed; null when it is empty.
+ */
+export function splitAlias(text: string): { name: string; label: string | null } | null {
+  if (!text) return null;
+  const m = /(?<!\s)\s+as\s+/.exec(text);
+  if (!m || m.index === 0 || m.index + m[0].length >= text.length) return { name: text, label: null };
+  return { name: text.slice(0, m.index), label: text.slice(m.index + m[0].length) };
+}
+
 export function parseSequence(source: string): SequenceGraph {
   if (source.length > MAX_SOURCE_CHARS) throw new MermaidError(1, 1, `the source is longer than ${MAX_SOURCE_CHARS.toLocaleString("en")} characters`);
   const graph: SequenceGraph = { kind: "sequence", participants: [], items: [], autonumber: false, warnings: [] };
@@ -87,18 +99,19 @@ export function parseSequence(source: string): SequenceGraph {
     const word = /^[A-Za-z]+/.exec(text)?.[0] ?? "";
     const rest = text.slice(word.length).trim();
     if (word === "participant" || word === "actor") {
-      const m = /^(.+?)(?:\s+as\s+(.+))?$/.exec(rest);
+      const m = splitAlias(rest);
       if (!m) throw new MermaidError(lineNo, col, `expected a name after "${word}"`);
-      const id = participant(m[1]!, lineNo, col);
+      const id = participant(m.name, lineNo, col);
       const p = byId.get(id)!;
-      if (m[2]) p.label = decodeLabel(m[2], (msg) => warn(lineNo, msg));
+      if (m.label) p.label = decodeLabel(m.label, (msg) => warn(lineNo, msg));
       p.actor = word === "actor";
       continue;
     }
     if (word === "create" || word === "destroy") {
       warn(lineNo, `"${word}" is not imported; participants are drawn for the whole diagram`);
-      const m = /^(?:participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/.exec(rest);
-      if (m) participant(m[1]!, lineNo, col);
+      const decl = /^(?:participant|actor)\s+/.exec(rest);
+      const m = decl ? splitAlias(rest.slice(decl[0].length)) : null;
+      if (m) participant(m.name, lineNo, col);
       continue;
     }
     if (word === "autonumber") {
@@ -136,7 +149,11 @@ export function parseSequence(source: string): SequenceGraph {
       continue;
     }
     if (/^note$/i.test(word)) {
-      const m = /^(left of|right of|over)\s+([^:]+):(.*)$/i.exec(rest);
+      // Split at the first colon by hand: /^(left of|right of|over)\s+([^:]+):(.*)$/ backtracked through every
+      // split of a long run of spaces when the colon was missing (38 s for 190,000 spaces).
+      const colon = rest.indexOf(":");
+      const head = colon === -1 ? null : /^(left of|right of|over)\s+([\s\S]+)$/i.exec(rest.slice(0, colon));
+      const m = head ? [head[0], head[1]!, head[2]!, rest.slice(colon + 1)] : null;
       if (!m) throw new MermaidError(lineNo, col, 'expected "Note left of A: text", "Note right of A: text" or "Note over A[,B]: text"');
       const placement = m[1]!.toLowerCase().startsWith("left") ? "left" : m[1]!.toLowerCase().startsWith("right") ? "right" : "over";
       const actors = m[2]!.split(",").map((a) => participant(a, lineNo, col));

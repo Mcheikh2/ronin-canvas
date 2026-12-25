@@ -471,6 +471,10 @@ export function parseFlowchart(source: string, title: string | null = null): Flo
         const length = line === "dashed" ? m[1]!.length : isEnd ? run - 1 : run - 2;
         return { label, line, startMarker, endMarker: isEnd ? markerOf(endChar) : "none", length: Math.max(1, length), invisible: false };
       }
+      // Each closing half starts with a run of one character ("--", ".-", "=="), so where it does not match,
+      // it does not match later in the same run either (the run only gets shorter): skip the run. Trying
+      // every dot of a long dotted label took 20 s for 190,000 dots.
+      if (!m && ch !== '"') while (cur.src.charAt(i + 1) === ch) i++;
     }
     throw cur.error("a link label is not followed by the rest of the link (for example \"-- text -->\")", at);
   }

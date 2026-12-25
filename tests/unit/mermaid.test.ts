@@ -6,7 +6,7 @@ import { createEmptyDocument } from "../../src/core/document.ts";
 import { MermaidError } from "../../src/core/mermaid/common.ts";
 import { parseFlowchart } from "../../src/core/mermaid/flowchart.ts";
 import { importMermaid } from "../../src/core/mermaid/index.ts";
-import { parseSequence } from "../../src/core/mermaid/sequence.ts";
+import { parseSequence, splitAlias } from "../../src/core/mermaid/sequence.ts";
 import { BUILTIN_SPECS, NOTE_PAD_X, NOTE_PAD_Y } from "../../src/core/builtin-specs.ts";
 import { layoutMarkdown } from "../../src/core/text/markdown.ts";
 import { NodeTypeRegistry } from "../../src/core/registry.ts";
@@ -69,6 +69,27 @@ describe("mermaid flowchart parser", () => {
       "A>B:solid:none/arrow:2",
       "A>B:solid:none/none:1:inv",
     ]);
+  });
+
+  it("reads labels made of link characters, and long ones in linear time (review, wave 2)", () => {
+    assert.deepEqual(edgeSummary("flowchart LR\nA-. wait... .->B\nA-- a-b -->C\nA== a=b ==>D\nA-. ... .-E"), [
+      'A>B:dashed:none/arrow:1:"wait..."',
+      'A>C:solid:none/arrow:1:"a-b"',
+      'A>D:thick:none/arrow:1:"a=b"',
+      'A>E:dashed:none/none:1:"..."',
+    ]);
+    // Every dot of a long dotted label was tried as the start of the closing ".->": 20 s for 190,000 dots.
+    const dots = ".".repeat(90_000);
+    for (const src of [`flowchart LR\nA -. x${dots}x`, `flowchart LR\nA -. x${dots}x .-> B`]) {
+      const t = performance.now();
+      try {
+        parseFlowchart(src);
+      } catch (err) {
+        assert.ok(err instanceof MermaidError, String(err));
+      }
+      const ms = performance.now() - t;
+      assert.ok(ms < 1000, `${src.slice(13, 30)}... took ${ms.toFixed(0)} ms`);
+    }
   });
 
   it("reads both label syntaxes, chains and ampersands", () => {
@@ -384,5 +405,44 @@ describe("mermaid sequence diagrams", () => {
     expectError(() => parseSequence("sequenceDiagram\nloop forever\nA->>B: hi"), 2, /not closed/);
     expectError(() => parseSequence("sequenceDiagram\nA says hello"), 2, /not a statement/);
     expectError(() => parseSequence("sequenceDiagram\nNote over A,B,C: too many"), 2, /at most two/);
+    expectError(() => parseSequence("sequenceDiagram\nNote over A no colon"), 2, /expected "Note left of A/);
+    expectError(() => parseSequence("sequenceDiagram\nparticipant"), 2, /expected a name after "participant"/);
+  });
+
+  // Review 2026-12-25: these statements used regular expressions that backtracked through every split of a
+  // long run of spaces (30 to 38 s for one line of 190,000 spaces, inside the 200,000-character limit).
+  it("splits participant aliases as before, at the first whitespace-delimited \"as\"", () => {
+    const cases: Array<[string, { name: string; label: string | null } | null]> = [
+      ["", null],
+      ["A", { name: "A", label: null }],
+      ["A as Alice", { name: "A", label: "Alice" }],
+      ["A   as \t Alice Smith", { name: "A", label: "Alice Smith" }],
+      ["A as as B", { name: "A", label: "as B" }],
+      ["A asx as B", { name: "A asx", label: "B" }],
+      ["A asB", { name: "A asB", label: null }],
+      ["as B", { name: "as B", label: null }],
+      ["Web server as Front end", { name: "Web server", label: "Front end" }],
+    ];
+    for (const [text, expected] of cases) assert.deepEqual(splitAlias(text), expected, JSON.stringify(text));
+    const g = parseSequence("sequenceDiagram\nparticipant W as Web  as  front\nactor U\nNote LEFT OF U: hi: there\ncreate participant X as Ex\nU->>W: go");
+    assert.deepEqual(g.participants.map((p) => [p.id, p.label, p.actor]), [["W", "Web as front", false], ["U", "U", true], ["X", "X", false]]);
+    const note = g.items.find((i) => i.kind === "note");
+    assert.ok(note && note.kind === "note");
+    assert.equal(note.placement, "left");
+    assert.equal(note.text, "hi: there");
+  });
+
+  it("reads statements with long runs of spaces in linear time", () => {
+    const spaces = " ".repeat(90_000);
+    for (const line of [`participant A${spaces}B`, `create participant A${spaces}B`, `Note over${spaces}x`, `participant A${spaces}as${spaces}B`]) {
+      const t = performance.now();
+      try {
+        parseSequence(`sequenceDiagram\n${line}`);
+      } catch (err) {
+        assert.ok(err instanceof MermaidError, String(err));
+      }
+      const ms = performance.now() - t;
+      assert.ok(ms < 1000, `${line.slice(0, 20)}... took ${ms.toFixed(0)} ms`);
+    }
   });
 });
