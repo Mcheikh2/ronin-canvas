@@ -33,7 +33,7 @@ import { DocumentError, FILE_EXTENSION, LIMITS, parseDocument, stringify } from 
 import { StoreError, type ChangeSet, type ChangeSource, DocStore } from "../core/store.ts";
 import type { Measurer } from "../core/text/measure.ts";
 import type { Asset, Bounds, CanvasNode, DocMeta, Fragment, Id, Point, Rect, RouteKind, Side } from "../core/types.ts";
-import { ExportError, exportPng, exportSvg, pngLimitProblem, pngSize, type ExportBackground } from "../export/export.ts";
+import { ExportError, exportPng, exportSvg, pngLimitProblem, pngScaleProblem, pngSize, type ExportBackground } from "../export/export.ts";
 import { Autosave, type AutosaveState } from "../persist/autosave.ts";
 import type { DrawEnv } from "../render/draw-env.ts";
 import { drawRuler, scaleLabel } from "../render/grid.ts";
@@ -1096,6 +1096,8 @@ export class App {
   }
 
   pngDimensions(opts: { selectionOnly: boolean; titleBlock: boolean; scale: number }): { width: number; height: number; problem: string | null } {
+    const scaleProblem = pngScaleProblem(opts.scale);
+    if (scaleProblem) return { width: 0, height: 0, problem: scaleProblem };
     try {
       const s = pngSize(this.exportContext(), { only: opts.selectionOnly ? new Set(this.selection.nodes) : null, titleBlock: opts.titleBlock, background: "none", scale: opts.scale });
       return { ...s, problem: pngLimitProblem(s.width, s.height) };

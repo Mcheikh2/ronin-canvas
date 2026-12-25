@@ -315,7 +315,7 @@ function buildExportDialog(app: App): { el: HTMLDialogElement; open(): void } {
   const fmt = (v: string, label: string, checked = false) => h("label", { class: "radio" }, h("input", { type: "radio", name: "ex-format", value: v, checked }), ` ${label}`);
   const formats = h("fieldset", {}, h("legend", {}, "Format"), fmt("svg", "SVG (vector)", true), fmt("png", "PNG (image)"), fmt("json", "JSON (Ronin Canvas file)"));
   const scope = h("fieldset", {}, h("legend", {}, "What"), h("label", { class: "radio" }, h("input", { type: "radio", name: "ex-scope", value: "all", checked: true }), " Whole drawing (visible layers)"), h("label", { class: "radio" }, h("input", { type: "radio", name: "ex-scope", value: "selection" }), " Selection only"));
-  const scaleInput = h("input", { type: "number", min: 0.1, max: 16, step: 0.5, value: 2, id: "ex-scale" });
+  const scaleInput = h("input", { type: "number", min: 0.1, max: 64, step: "any", value: 2, id: "ex-scale" });
   const bgSelect = h("select", { id: "ex-bg" }, h("option", { value: "vellum" }, "Vellum"), h("option", { value: "paper" }, "White paper"), h("option", { value: "none" }, "Transparent"));
   const titleBlock = h("input", { type: "checkbox", id: "ex-tb", checked: true });
   const fonts = h("input", { type: "checkbox", id: "ex-fonts", checked: true });

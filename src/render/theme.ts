@@ -16,7 +16,7 @@ export const PALETTE = {
   paperCode: "#E7EBE4",
   ink: "#18212E",
   ink2: "#384454",
-  muted: "#55606C",
+  muted: "#4B5662",
   rule: "#8C978E",
   grid: "rgba(24, 33, 46, 0.20)",
   gridMajor: "rgba(24, 33, 46, 0.40)",
@@ -32,7 +32,7 @@ export const PALETTE = {
   num: "#0D5E56",
   fn: "#2A3F66",
   op: "#3E4856",
-  punc: "#55606C",
+  punc: "#4B5662",
   type: "#245560",
   attr: "#5E4A1E",
 } as const;

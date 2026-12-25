@@ -147,6 +147,14 @@ export function pngSize(ctx: ExportContext, opts: PngOptions): { width: number; 
   return { width: Math.ceil((p.sheet.maxX - p.sheet.minX) * opts.scale), height: Math.ceil((p.sheet.maxY - p.sheet.minY) * opts.scale) };
 }
 
+export const MIN_PNG_SCALE = 0.01;
+export const MAX_PNG_SCALE = 64;
+
+/** Returns a reason when a PNG scale is out of range (or not a number). */
+export function pngScaleProblem(scale: number): string | null {
+  return scale >= MIN_PNG_SCALE && scale <= MAX_PNG_SCALE ? null : `the scale must be between ${MIN_PNG_SCALE} and ${MAX_PNG_SCALE}`;
+}
+
 /** Checks a PNG size against the browser's canvas limits; returns a reason when it is too large. */
 export function pngLimitProblem(width: number, height: number): string | null {
   if (!(width > 0 && height > 0)) return "the image would be empty";
@@ -157,7 +165,8 @@ export function pngLimitProblem(width: number, height: number): string | null {
 
 /** Draws the drawing into a new canvas and returns PNG bytes. */
 export async function exportPng(ctx: ExportContext, opts: PngOptions): Promise<Blob> {
-  if (!(opts.scale > 0 && opts.scale <= 64)) throw new ExportError("the scale must be between 0.01 and 64");
+  const scaleProblem = pngScaleProblem(opts.scale);
+  if (scaleProblem) throw new ExportError(scaleProblem);
   const p = plan(ctx, opts);
   const { scene } = ctx;
   const width = Math.ceil((p.sheet.maxX - p.sheet.minX) * opts.scale);
