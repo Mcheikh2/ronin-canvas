@@ -28,7 +28,7 @@
     "Accessibility specialist"
   ],
   "status": "usable",
-  "status_note": "Version 0.1.1: 0.1.0 plus the fixes of the independent review (wave 2), see VERIFICATION.md. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
+  "status_note": "Version 0.1.2: 0.1.1 plus the wave-3 improvements, see VERIFICATION.md ('Wave 3 improvements'). The Mermaid drawer now checks charts in a Web Worker, so the page keeps responding while a chart of 3,000 nodes is laid out (the longest main-thread task while pasting, typing and inserting it fell from 7 to 12 seconds to at most 53 ms), and Insert reuses the check. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
   "working": [
     "Boxes in 15 shapes, notes, code blocks, text, lifelines and frames placed by hand; labels edited in place (e2e 'drawing through the UI', 'tools')",
     "Frames that carry their contents, nesting and reparenting; groups; align, distribute and order (unit commands.test.ts; e2e 'tools', 'inspector')",
@@ -40,16 +40,17 @@
     "Markdown notes sanitised by construction: raw HTML shown as text, unsafe link targets dropped, images never loaded (unit text.test.ts; e2e canary test; screenshot 02)",
     "Code blocks highlighted with Prism, with line numbers (unit; screenshot 02)",
     "Images picked, pasted or dropped; drawn, saved in the file and embedded in SVG exports; broken images refused (e2e, PNG files)",
-    "IndexedDB autosave, reload, Previous drawing, versioned .rcanvas.json save and open, damaged files refused with the open drawing kept; Previous refuses an unreadable stored drawing and changes nothing, and an autosave written by a newer format version is kept while the tab stops autosaving (e2e 'persistence', two of its tests added in the review; unit schema.test.ts)",
+    "IndexedDB autosave, reload, Previous drawing, versioned .rcanvas.json save and open, damaged files refused with the open drawing kept; Previous refuses an unreadable stored drawing and changes nothing, and an autosave written by a newer format version is kept while the tab stops autosaving (both since 0.1.1); an autosave that cannot be read is copied to a 'damaged' record before anything is saved over it (since 0.1.2) (e2e 'persistence'; unit schema.test.ts; screenshot wave3-damaged-autosave-kept)",
     "A second tab of the same browser profile does not autosave and says so; once the first tab is closed and the second is reloaded, it autosaves (e2e)",
     "Clipboard copy and paste validated like files; text copied elsewhere later is pasted instead of the page's older copy; dropped drawing, Mermaid and image files (e2e)",
     "Mermaid import with its own parser: flowcharts (TB, TD, BT, LR, RL; shapes; link styles; labels; subgraphs) and sequence diagrams, laid out with dagre, errors with line and column; each line read in time linear in its length (unit mermaid.test.ts, with timing tests at 90,000 characters; e2e; screenshots 04, 07)",
-    "Export to SVG (fonts, title block, background and selection options), PNG at a chosen scale within browser limits, and JSON (e2e 'export', 'export options'; screenshot 06)",
+    "The Mermaid drawer checks charts in a Web Worker (since 0.1.2): no main-thread task of 200 ms or more while 1,500 nodes are checked and inserted (e2e), a newer source stops an older check, Insert reuses the check, the worker's layout is the page's to the last unit (five charts compared as JSON), a chart too deep for a worker's stack is laid out on the page, and the single file runs the worker under its CSP (unit mermaid-jobs.test.ts; e2e 'Mermaid import', 'single-file build'; tests/perf/mermaid-drawer.mjs; screenshot wave3-mermaid-checking-in-worker)",
+    "Export to SVG (fonts, title block, background and selection options), PNG at a chosen scale within browser limits, and JSON; a failure of the browser's (a canvas it cannot encode) is reported and the dialog stays open; the JSON of a 29,850-node selection is written in well under a second (both since 0.1.2) (e2e 'export', 'export options'; screenshots 06, wave3-export-failed)",
     "Custom node registry and the example plugin example.service-status fed by a local JSON file, its fixture data labelled as such (unit plugin.test.ts; e2e; screenshot 08)",
     "Large-drawing renderer: rbush culling, level of detail, pan by shifting the previous image, dirty regions, WebGL2 overview (npm run bench at 1,016, 10,100 and 50,529 nodes; screenshots 03, 03b)",
     "Accessibility: every control named in Chrome's accessibility tree, keyboard navigation of nodes, Enter and Space press a focused button, visible focus, 4.5:1 text contrast (e2e 'accessibility'; unit contrast.test.ts; screenshots 09 and review-enter-on-export-button)",
-    "No network: CSP connect-src 'none'; a canary server on 127.0.0.1:47249 records no request from notes, labels, imports or exports (e2e)",
-    "Single-file build (dist-single/ronin-canvas.html, 582 KB) runs from disk with a hash-based CSP (e2e 'single-file build')"
+    "No network: CSP connect-src 'none'; a canary server on 127.0.0.1:47249 records no request from notes, labels, imports or exports, nor from a worker started from a blob: URL (e2e)",
+    "Single-file build (dist-single/ronin-canvas.html, 797 KB) runs from disk with a hash-based CSP, the Mermaid worker included (e2e 'single-file build')"
   ],
   "missing": [],
   "untested": [
@@ -59,7 +60,8 @@
     "Device pixel ratios above 1 (high-DPI screens): every test, capture and benchmark ran at 1",
     "Screen readers (NVDA, JAWS, VoiceOver, Narrator): only the accessibility tree was checked",
     "The GitHub Actions workflow .github/workflows/ci.yml has never run",
-    "Images whose header declares a very large size (a few KB that decode to gigabytes): createImageBitmap decodes them in full; what Chrome does with one was not tried"
+    "Images whose header declares a very large size (a few KB that decode to gigabytes): createImageBitmap decodes them in full; what Chrome does with one was not tried",
+    "The Mermaid jobs' fallbacks to the page (no worker support, a worker that cannot start or fails, no OffscreenCanvas or fonts in the worker) are unit-tested with a fake worker; no browser without worker support was tried"
   ],
   "known_limitations": [
     "Between 20% and about 40% zoom a full redraw can take about 20 ms (p95) on the test machine",
@@ -69,8 +71,9 @@
     "Autosave keeps one drawing and the previous one per browser profile; use files for more",
     "PNG export is limited by browsers to 16,384 pixels a side and 268 million pixels",
     "Links in notes are drawn but never opened",
-    "The Mermaid drawer runs the whole import, dagre layout included, on the page's main thread after every pause in typing: in Chrome about 0.16 s for 1,000 nodes, 0.54 s for 2,999, and 4.7 s for 2,999 nodes in 10 subgraphs that the links cross (docs/MERMAID.md)",
-    "The arrows and Delete act on the selection wherever the focus is outside a text field, also while a toolbar or panel button has it (only Enter and Space are left to the button)"
+    "A Mermaid check of a large chart still takes seconds (3,000 nodes in 10 subgraphs: 11 to 13 s on a busy machine), now in a Web Worker so the page responds; a chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which does not respond while it works (docs/MERMAID.md)",
+    "The arrows and Delete act on the selection wherever the focus is outside a text field, also while a toolbar or panel button has it (only Enter and Space are left to the button)",
+    "The page carries the Mermaid worker's code: 804,623 bytes of scripts instead of 584,734, and 7 ms more start-up at the median of 15 loads (docs/PERFORMANCE.md)"
   ],
   "dependencies": [
     "@dagrejs/dagre 3.1.5 (MIT; bundles @dagrejs/graphlib 4.1.0, MIT)",
@@ -87,17 +90,17 @@
     "ran": true,
     "ok": true,
     "command": "npm run build",
-    "artifact": "dist-single/ronin-canvas.html and dist/ (release copies in builds/ronin-canvas/)",
-    "date": "2026-12-25"
+    "artifact": "dist-single/ronin-canvas.html and dist/ (release copies in builds/ronin-canvas/, version 0.1.2)",
+    "date": "2026-12-26"
   },
   "tests": {
     "ran": true,
-    "passed": 150,
+    "passed": 175,
     "failed": 0,
     "skipped": 0,
     "command": "npm run test:all",
     "log": "tests/last-run.txt",
-    "date": "2026-12-25"
+    "date": "2026-12-26"
   },
   "screenshots": [
     {
@@ -171,6 +174,24 @@
       "caption": "Review capture: an autosave written by a newer format version is kept; the notice says so and the status line reads Autosave off",
       "kind": "browser",
       "command": "npm run build && node scripts/screenshots.mjs review"
+    },
+    {
+      "file": "docs/screenshots/wave3-mermaid-checking-in-worker.png",
+      "caption": "Wave 3: the Mermaid drawer while the worker checks a generated chart of 2,997 nodes in 10 subgraphs (status 'Checking the diagram…'); meanwhile a box was placed and labelled on the page",
+      "kind": "browser",
+      "command": "npm run build && node scripts/screenshots.mjs wave3"
+    },
+    {
+      "file": "docs/screenshots/wave3-damaged-autosave-kept.png",
+      "caption": "Wave 3: an unreadable autosave; the previous drawing is open and the notice says the damaged record is kept as 'damaged'",
+      "kind": "browser",
+      "command": "npm run build && node scripts/screenshots.mjs wave3"
+    },
+    {
+      "file": "docs/screenshots/wave3-export-failed.png",
+      "caption": "Wave 3: a PNG export that failed for a reason of the browser's (simulated by the script) is reported and the export dialog stays open",
+      "kind": "browser",
+      "command": "npm run build && node scripts/screenshots.mjs wave3"
     }
   ],
   "performance": [
@@ -245,6 +266,24 @@
       "value": "npm ci 3.1 s (31 packages); npm run test:all 22.0 s: build 1.8 s, 127 unit tests 1.1 s, 23 end-to-end tests 18.5 s; node_modules 104 MB",
       "method": "review (wave 2): git clone of commit 4fd2fe8 (0.1.1, all of its code) into a git-ignored scratch folder, npm cache already warm, timed in the shell; the builder's own check of commit fcdc55e measured npm ci 3.0 s and test:all 20.9 s",
       "date": "2026-12-25"
+    },
+    {
+      "metric": "Main thread while the Mermaid drawer checks and inserts a chart of 2,997 pasted and 3 typed nodes in 10 subgraphs: longest task (paste / typing / Insert), median of 3 runs",
+      "value": "0.1.1: 7,086 / 11,804 / 10,820 ms; 0.1.2: 51 / 0 / 0 ms, where 0 means no task of 50 ms or more (the longest in any 0.1.2 run was 53 ms). Longest input delay while typing: 11,106 ms in 0.1.1, 5.7 ms in 0.1.2. Insert, click to shapes: 10.9 s in 0.1.1, 0.1 s in 0.1.2",
+      "method": "npm run build && node tests/perf/mermaid-drawer.mjs --runs 3 (Long Tasks API, rAF frame gaps and Event Timing in Chrome 159 headless, through playwright-core; medians of 3 runs; the 0.1.1 build measured with --dist). The machine was shared with other agents' builds",
+      "date": "2026-12-26"
+    },
+    {
+      "metric": "Start-up of 0.1.1 against 0.1.2 (empty drawing, ready time, heap after GC)",
+      "value": "ready 128.2 ms against 135.5 ms (medians of 15 loads in turns); heap 3.13 against 3.15 MB; page scripts 584,734 against 804,623 bytes",
+      "method": "node tests/perf/startup.mjs --runs 15 <0.1.1 dist> dist: both builds served on 127.0.0.1, one uncounted load of each, then 15 loads of each in turns; ready = html[data-ready] from navigation start, heap from the DevTools protocol after HeapProfiler.collectGarbage (tests/perf/results/startup-2026-12-25.json, a UTC date)",
+      "date": "2026-12-26"
+    },
+    {
+      "metric": "JSON export of a large selection",
+      "value": "29,850 selected nodes: 2,149 ms in 0.1.1, 37 ms in 0.1.2 (the e2e test fails above 1 s); 20,000 flat nodes: 3,043 ms against 20 ms; 50,000: 10,078 against 60 ms",
+      "method": "e2e 'exports a selection of 29,850 nodes as JSON in linear time ...' run against both builds (37 ms from tests/last-run.txt); the 20,000 and 50,000 figures from a scratch script timing app.exportFile in the page, Chrome 159 headless, one run each",
+      "date": "2026-12-26"
     }
   ],
   "blockers": [],
@@ -259,13 +298,11 @@
     "by": "verify agent, wave 2",
     "date": "2026-12-25",
     "open_issues": [
-      "medium: the Mermaid drawer re-imports the whole source, dagre layout included, on the main thread after every pause in typing; 4.7 s per check for 2,999 nodes in 10 subgraphs in Chrome (documented in docs/MERMAID.md, not fixed)",
-      "low: a damaged (not newer) current autosave is overwritten by the first edit after the start-up notice, so the unreadable record cannot be recovered by hand",
-      "low: the export dialog does not catch errors other than ExportError (for example a failed canvas.toBlob): no notice, only a console error (not triggered in testing)",
-      "low: the arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept as the documented global shortcuts; Enter and Space were fixed)",
-      "low: JSON export of a selection looks up each node's parent with a linear search, quadratic in the number of selected nodes",
-      "low: tests/perf/bench.mjs hides vite preview's own output when the preview fails to start (for example Vite 8's lock against a second preview of the same folder)"
+      "low: the arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept by decision in wave 3, docs/DECISIONS.md D20: after a click on a tool or inspector button the focus stays there and nudging or deleting right after is the common case; the owner may decide otherwise)",
+      "low: a Mermaid chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which blocks while it works, as in 0.1.1 (wave 3)",
+      "low: a dropped .mmd file that the browser cannot read gives no notice (file.text() rejection not caught; found in wave 3, not fixed)",
+      "low: a stored autosave record without a text at all (the app never writes one) is still treated as no autosave and overwritten by the next autosave (docs/DECISIONS.md D19)"
     ]
   },
-  "updated": "2026-12-25"
+  "updated": "2026-12-26"
 }

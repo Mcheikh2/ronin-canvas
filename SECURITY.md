@@ -33,7 +33,8 @@ maintainers for a private channel, without the details. Please include the brows
 | Damaged or hostile files | every field is validated with limits (200 MB file, 250,000 nodes, 500,000 connectors, 200,000 characters of text per node, 20 MB per image); newer format versions are refused; dangling references are repaired with warnings; a failed open leaves the open drawing untouched | unit test "survives random damage: every mutation either loads consistently or fails with DocumentError"; e2e "refuses damaged files and keeps the open drawing" (not JSON, wrong format, version 99, oversized text) |
 | Pasted data from other pages | clipboard content in Ronin Canvas's format goes through the same validator as files; a refused paste changes nothing | e2e "copies and pastes through clipboard events, refuses damaged data ...": a node whose `x` is a word and a payload that is not JSON are both refused with a message and the drawing keeps its nodes |
 | Oversized exports | PNG scale between 0.01 and 64 and at most 16,384 pixels a side and 268 million pixels | e2e export test: scale 64 and scale 0 are refused with a message, scale 2 exports at the size the dialog announced |
-| Frames, plugins in the page, forms, workers | CSP `frame-src`, `child-src`, `object-src`, `worker-src` and `form-action 'none'`, `base-uri 'none'` | the CSP is read back from the built page in the single-file e2e test; violations would show as console errors, which fail every e2e test |
+| Frames, plugins in the page, forms | CSP `frame-src`, `child-src`, `object-src` and `form-action 'none'`, `base-uri 'none'` | the CSP is read back from the built page in the single-file e2e test; violations would show as console errors, which fail every e2e test |
+| Workers other than the app's own | CSP `worker-src blob:` (since 0.1.2; it was `'none'`). The one worker is the Mermaid check, started from a `blob:` URL the page makes from its own bundled code (`src/workers/mermaid.worker.ts`, inlined at build time); no worker script is fetched, and a `blob:` worker inherits the page's policy, so `connect-src 'none'` holds inside it. `script-src` still allows no `blob:` scripts in the page | e2e "opens from disk (file://) with its CSP and draws" (reads `worker-src blob:;` back from the single file and imports a chart there through the worker) and "serves the site build with the same policy for workers"; the canary test "never fetches what notes, labels or imports point at" imports through the worker |
 | Inline script | the built `index.html` has none; the single-file build allows exactly its own inline script and style by SHA-256 hash | e2e "opens from disk (file://) with its CSP and draws" |
 
 ## Precise limits of these claims
@@ -75,7 +76,10 @@ Threats considered, and the answer:
    10,000-character word (unit tests); a failed open keeps the current drawing. A Mermaid source is
    read in time linear in the length of each line: before 0.1.1 one line of 190,000 spaces or dots
    took 20 to 38 s (found and fixed in the review, wave 2; unit tests time each such line at 90,000
-   characters). A valid but large flowchart still takes time to lay out (see `docs/MERMAID.md`).
+   characters). A valid but large flowchart still takes seconds to lay out; since 0.1.2 that happens
+   in a Web Worker, so the page keeps responding (e2e "checks a large chart in the worker without
+   blocking the page ..."), except for a chart deeper than a worker's stack, which the page lays out
+   itself as before (see `docs/MERMAID.md`).
 4. *An exported SVG that carries script into another tool*: escaped text and a fixed set of elements,
    checked by parsing the export in the e2e test.
 5. *Losing work*: autosave plus a `previous` record kept whenever New, Open or an example replaces the
@@ -85,6 +89,8 @@ Threats considered, and the answer:
    the two records, so a damaged one is never made current; an autosave written by a newer format
    version is kept, and the tab stops autosaving and says so (e2e "Previous leaves both autosaves as
    they are ..." and "keeps an autosave written by a newer version ...", added in the review, wave 2).
+   Since 0.1.2 an autosave that cannot be read is copied to a `damaged` record before anything is
+   autosaved over it (e2e "keeps a damaged autosave aside ..."); only the latest such record is kept.
 
 Out of scope: a malicious browser extension, a compromised build or dependency, physical access to
 the machine.

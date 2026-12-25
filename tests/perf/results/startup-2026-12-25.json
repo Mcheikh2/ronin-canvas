@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-25T23:28:40.425Z",
+  "runs": 15,
+  "chrome": "159.0.8154.113",
+  "machine": {
+    "cpus": "AMD Ryzen 9 7900X 12-Core Processor",
+    "cores": 24,
+    "platform": "win32 10.0.26300",
+    "node": "v24.21.0"
+  },
+  "builds": [
+    {
+      "folder": ".scratch/before-dist",
+      "version": "0.1.1",
+      "scriptBytes": 584734,
+      "readyAtMs": {
+        "median": 128.2,
+        "min": 113.9,
+        "max": 164.7
+      },
+      "domContentLoadedMs": {
+        "median": 100.2,
+        "min": 87.9,
+        "max": 131.1
+      },
+      "heapUsedMb": {
+        "median": 3.13,
+        "min": 3.13,
+        "max": 3.14
+      },
+      "loads": [
+        {
+          "version": "0.1.1",
+          "readyAtMs": 113.90000000596046,
+          "domContentLoadedMs": 87.90000000596046,
+          "heapUsedMb": 3.131999969482422
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 120,
+          "domContentLoadedMs": 88.59999999403954,
+          "heapUsedMb": 3.12957763671875
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 164.70000000298023,
+          "domContentLoadedMs": 130.29999999701977,
+          "heapUsedMb": 3.1374588012695312
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 127.70000000298023,
+          "domContentLoadedMs": 94.09999999403954,
+          "heapUsedMb": 3.1297264099121094
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 118.09999999403954,
+          "domContentLoadedMs": 91.09999999403954,
+          "heapUsedMb": 3.1282081604003906
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 145.20000000298023,
+          "domContentLoadedMs": 114.6000000089407,
+          "heapUsedMb": 3.1297264099121094
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 162.29999999701977,
+          "domContentLoadedMs": 131.1000000089407,
+          "heapUsedMb": 3.128093719482422
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 133.90000000596046,
+          "domContentLoadedMs": 102.20000000298023,
+          "heapUsedMb": 3.129741668701172
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 127,
+          "domContentLoadedMs": 97.90000000596046,
+          "heapUsedMb": 3.128021240234375
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 128.19999998807907,
+          "domContentLoadedMs": 100.19999998807907,
+          "heapUsedMb": 3.128040313720703
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 139.8999999910593,
+          "domContentLoadedMs": 105.8999999910593,
+          "heapUsedMb": 3.1296653747558594
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 133.09999999403954,
+          "domContentLoadedMs": 102.59999999403954,
+          "heapUsedMb": 3.129650115966797
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 152.1000000089407,
+          "domContentLoadedMs": 118.20000000298023,
+          "heapUsedMb": 3.129650115966797
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 120.59999999403954,
+          "domContentLoadedMs": 91.40000000596046,
+          "heapUsedMb": 3.128093719482422
+        },
+        {
+          "version": "0.1.1",
+          "readyAtMs": 115.79999999701977,
+          "domContentLoadedMs": 89,
+          "heapUsedMb": 3.128093719482422
+        }
+      ]
+    },
+    {
+      "folder": "dist",
+      "version": "0.1.2",
+      "scriptBytes": 804623,
+      "readyAtMs": {
+        "median": 135.5,
+        "min": 122.1,
+        "max": 193.8
+      },
+      "domContentLoadedMs": {
+        "median": 105.1,
+        "min": 94.3,
+        "max": 156.8
+      },
+      "heapUsedMb": {
+        "median": 3.15,
+        "min": 3.14,
+        "max": 3.15
+      },
+      "loads": [
+        {
+          "version": "0.1.2",
+          "readyAtMs": 127,
+          "domContentLoadedMs": 94.30000001192093,
+          "heapUsedMb": 3.1454811096191406
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 146.1000000089407,
+          "domContentLoadedMs": 117.5,
+          "heapUsedMb": 3.1458282470703125
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 165.80000001192093,
+          "domContentLoadedMs": 136,
+          "heapUsedMb": 3.1455535888671875
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 131.19999998807907,
+          "domContentLoadedMs": 101.29999999701977,
+          "heapUsedMb": 3.1456298828125
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 159.5,
+          "domContentLoadedMs": 127.09999999403954,
+          "heapUsedMb": 3.1456680297851562
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 135.5,
+          "domContentLoadedMs": 105.1000000089407,
+          "heapUsedMb": 3.1455764770507812
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 145.6000000089407,
+          "domContentLoadedMs": 120.20000000298023,
+          "heapUsedMb": 3.1439971923828125
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 130.3999999910593,
+          "domContentLoadedMs": 100.8999999910593,
+          "heapUsedMb": 3.1455535888671875
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 193.80000001192093,
+          "domContentLoadedMs": 156.80000001192093,
+          "heapUsedMb": 3.1488914489746094
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 129.70000000298023,
+          "domContentLoadedMs": 99.40000000596046,
+          "heapUsedMb": 3.1456298828125
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 126.40000000596046,
+          "domContentLoadedMs": 96.6000000089407,
+          "heapUsedMb": 3.1456298828125
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 128.20000000298023,
+          "domContentLoadedMs": 100,
+          "heapUsedMb": 3.1440277099609375
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 147.20000000298023,
+          "domContentLoadedMs": 117.1000000089407,
+          "heapUsedMb": 3.1455535888671875
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 148.1000000089407,
+          "domContentLoadedMs": 116.5,
+          "heapUsedMb": 3.1457443237304688
+        },
+        {
+          "version": "0.1.2",
+          "readyAtMs": 122.09999999403954,
+          "domContentLoadedMs": 94.59999999403954,
+          "heapUsedMb": 3.1456298828125
+        }
+      ]
+    }
+  ]
+}

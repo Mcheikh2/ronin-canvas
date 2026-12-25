@@ -8,6 +8,9 @@ review found five defects (keyboard, two ways to lose a stored drawing, Mermaid 
 38 s to read, and align with frames) and fixed them in 0.1.1, each with a test that fails on 0.1.0.
 One medium and five low issues remain (listed at the end).
 
+Wave 3 (2026-12-26, 0.1.2) fixed the medium issue and four of the five low ones; the fifth is kept by
+decision. See "Wave 3 improvements", the last section of this file.
+
 ## Environment
 
 Windows 11 Pro 10.0.26300, AMD Ryzen 9 7900X (24 logical cores), Git Bash, Node v24.21.0, npm 11.6.2,
@@ -217,7 +220,7 @@ Mermaid drawer's cost, global arrows and Delete); two screenshots; the review bl
 - Images whose header declares a very large size: `createImageBitmap` decodes them in full; what
   Chrome does with one was not tried.
 - The builder's note that a `--test-name-pattern` run matching no test never exits was not reproduced
-  (not tried, to avoid leaving a preview server and Chrome behind).
+  (not tried, to avoid leaving a preview server and Chrome behind). Reproduced and fixed in wave 3.
 - The GitHub Actions workflow.
 
 ## Open issues
@@ -237,3 +240,128 @@ Every server the reviewer started was stopped: the preview on 47242 (stopped bef
 rerun), the dev server on 47240 (both attempts, see section 5), and the previews and canary servers the
 harness, the benchmark and the screenshot script start and stop themselves. At the end nothing listened
 on 47240 to 47249. The scratch folders (`.scratch/`) were deleted.
+
+## Wave 3 improvements
+
+Date: 2026-12-26. Version 0.1.2. By the wave-3 improvement agent (TypeScript and front-end performance
+roles), working from def014b, the last commit of the review above. Same machine, Node, Chrome,
+playwright-core, Vite and TypeScript as in "Environment". Every server was bound to 127.0.0.1 on a port
+from 47241 to 47249 (47241 the harness's preview, 47243 the release check, 47244 the drawer probe, 47245
+and 47246 the start-up probe, 47249 the canary). `TMP`, `TEMP` and `TMPDIR` pointed at the git-ignored
+`.scratch/tmp` for every run. The 0.1.1 build measured below (`.scratch/before-dist`) is byte-identical
+to the 0.1.1 release site in `builds/ronin-canvas/site/` (`sha256sum` of every file; the copy also holds
+the benchmark page, which the release leaves out) and to a fresh build of def014b.
+
+**Result:** the medium issue and four of the five low issues of the review are fixed, and two defects of
+the test scripts found on the way. Each fix has a test that fails on 0.1.1 and passes on 0.1.2. The fifth
+low issue is kept by decision. `npm run test:all` on the final source: 141 unit and 34 end-to-end tests
+passed, 0 failed.
+
+### Changes, why, and the test that fails on 0.1.1
+
+| Change | Why | Test (result on 0.1.1) |
+| --- | --- | --- |
+| The Mermaid drawer checks the source in a Web Worker (`src/workers/mermaid.worker.ts`, `src/ui/mermaid-jobs.ts`, `src/core/mermaid/protocol.ts`, `src/ui/start-mermaid-worker.ts`): parsing and dagre layout leave the page. A newer source terminates the busy worker; the same source joins the running job; the last outcome is kept and Insert reuses it. The worker measures text with the bytes of the fonts the page loaded (`OffscreenCanvas`, `FontFace`), so its layout is the page's. A layout that overflows the worker's stack is handed back to the page; a worker that cannot start, cannot measure or fails sends the job to the page. The status line says "Checking the diagram…" after 150 ms. Policy `worker-src blob:` (was `'none'`) in both builds. Decisions D13 to D18. | Open medium issue: each pause in typing ran the whole import on the main thread (4.7 s for 2,999 nodes in 10 subgraphs in the review), Insert ran it again, and the page did not respond meanwhile. | e2e "checks a large chart in the worker without blocking the page; ..." (fails: "the check blocked the page: its longest main-thread task took 3002 ms"); "lays out in the worker exactly as on the main thread ..." and "hands a chart ... back to the page" (fail: `app.newMermaidJobs is not a function`); "opens from disk ..." and "serves the site build with the same policy for workers" (fail: the policy says `worker-src 'none'`); unit `mermaid-jobs.test.ts`, 13 tests of the new module with a fake worker, every fallback included (the module does not exist in 0.1.1) |
+| An unreadable `current` autosave is copied to a third record, `damaged`, at start-up, before anything is read or saved; the notice says so (`Autosave.keepDamaged()`, D19). | Low issue: the first edit, or the autosave of the previous drawing opened in its place, wrote over the record. | e2e "keeps a damaged autosave aside before anything is autosaved over it" (fails: `null !== '{damaged'`) |
+| `exportFile` reports every failure: "Export failed: *reason*. Nothing was saved.", and the dialog stays open. | Low issue: an error other than `ExportError` (a `toBlob` that throws) escaped as an unhandled rejection, with no notice. | e2e "reports an export that fails for a reason of the browser's and keeps the dialog open" (fails: no notice within 5 s) |
+| The JSON of a selection is built by `fragmentDocument()` (`src/core/commands.ts`) with a set of the exported ids, instead of a linear search for each node's parent. | Low issue: quadratic in the number of selected nodes. | e2e "exports a selection of 29,850 nodes as JSON in linear time, keeping only the parents it exports" (fails: "the export took 2149 ms", bound 1 s); unit "a fragment as a document of its own keeps a parent only when the parent comes with it" |
+| `tests/perf/bench.mjs` starts the preview through the harness's `startPreview()`. The harness now waits for Vite's line "Local: http://127.0.0.1:47241/" (colour codes removed) instead of any output that names the port. | Low issue: the benchmark hid Vite's own message when the preview failed. Found on the way: Vite's error "Port 47241 is already in use" names the port too, so the harness took it for a started server. | e2e `scripts.e2e.test.mjs` "the preview start-up refuses a port that is already taken and gives Vite's reason" (fails: "Missing expected rejection") and "the benchmark shows Vite's own message when its preview cannot start" (fails: the output has only "vite preview exited with 1") |
+| The end-to-end file's hooks: `before` keeps its promise; `after` waits for it and then stops the browser, the preview and the canary; a `before` that ends after `after` stops them itself. | The builder's note, not tried in wave 2, reproduced: a `--test-name-pattern` run that matches no test was still running after 90 s. Cause, shown with a scratch test file: with such a pattern Node 24's runner runs the root `after` hook while the asynchronous `before` is still starting the servers, which then keep the process alive. | e2e `scripts.e2e.test.mjs` "a run whose name pattern matches no test still ends, and leaves no server running" (fails: still running after 60 s and killed, `taskkill /T`; now ends in 1.1 to 1.6 s with code 0, and 47241 and 47249 are free) |
+| `tests/e2e/.downloads/` deleted; the end-to-end run, `scripts/screenshots.mjs` and `tests/perf/app-metrics.mjs` remove it when they end (`removeDownloads()`, D21). | Task: an uncited scratch folder. `git grep -n "\.downloads" def014b` found it only in `.gitignore` and in `tests/e2e/harness.mjs`, which creates it: no document cited it. | No test: checked by hand, the folder is absent after the final `npm run test:all` |
+| Version 0.1.2 in `package.json`, `package-lock.json` and `src/main.ts`. | New version for the release (D-026). | The release check reads it from the opened app (`BUILD.txt`) |
+
+The nested test runs in `scripts.e2e.test.mjs` remove `NODE_TEST_CONTEXT` from the child's environment;
+with it, the child `node --test` ran in 162 ms without starting a browser and the test proved nothing.
+
+### Commands run and their results
+
+**The 0.1.1 baseline and the new tests on it**
+
+| Command | Result |
+| --- | --- |
+| `git clone . .scratch/old` | commit def014b (0.1.1) |
+| `npm ci --prefer-offline` (in the clone) | added 31 packages in 4 s |
+| `npm run build` (in the clone) | identical to `.scratch/before-dist`: `main-LYunGcTs.js` sha256 8d57add7..., `scene-hnfIoXTi.js` b14f774f... |
+| the new tests of `app.e2e.test.mjs`, copied into the clone, run there | the large-chart, worker-layout, deep-chart, single-file and site-policy tests failed as in the table |
+| `scripts.e2e.test.mjs` against 0.1.1's harness, benchmark and hooks | 3 of 3 failed as in the table; after the killed run nothing listened on 47241 or 47249 |
+| the damaged-autosave, export-failure and large-selection tests, with the new harness, against the 0.1.1 build | 3 of 3 failed as in the table |
+| `timeout 90 node --test --test-concurrency=1 --test-name-pattern=... tests/e2e/app.e2e.test.mjs`, a pattern that matches no test, before the fix | still running when `timeout` killed it at 90 s |
+| with 47241 held by a scratch script: `node tests/perf/bench.mjs --quick` | 0.1.1: only "vite preview exited with 1"; 0.1.2: "Error: Port 47241 is already in use", exit code not 0 |
+
+**Measurements before and after** (method and full tables in `docs/PERFORMANCE.md`, "The Mermaid drawer
+on a large chart (wave 3, 0.1.2)"; raw results in `tests/perf/results/`)
+
+`node tests/perf/mermaid-drawer.mjs --runs 3 --label before --dist .scratch/before-dist` and
+`node tests/perf/mermaid-drawer.mjs --runs 3 --label after`: in Chrome 159 headless through
+playwright-core, paste a generated flowchart of 2,997 nodes in 10 subgraphs (120,621 characters), type
+three more lines key by key, then Insert; a Long Tasks observer, a requestAnimationFrame frame-gap probe
+and the Event Timing API run in the page. Medians of 3 runs (single runs in brackets where they differ):
+
+| Phase | Longest main-thread task, 0.1.1 | 0.1.2 | Longest input delay, 0.1.1 | 0.1.2 | Wall time, 0.1.1 | 0.1.2 |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| paste | 7,086 ms (5,883 to 7,828) | 51 ms (0 to 52) | 1.3 ms | 1.4 ms | 7.4 s to the result | 9.0 s to the result |
+| typing | 11,804 ms (11,638 to 14,256), 3 long tasks | no task of 50 ms or more | 11,106 ms | 5.7 ms | 27.1 s to type, 11.6 s more to the result | 6.5 s to type, 13.0 s more to the result |
+| Insert | 10,820 ms (9,839 to 12,376) | no task of 50 ms or more (53 ms in 1 run of 3) | 2.1 ms | 2.0 ms | 10.9 s | 0.1 s |
+
+In 0.1.2 each run started 5 checks, cancelled 2, completed 3, reused 1 at Insert, used 3 workers and ran
+none on the page; the worker's own time for the last check was 11.0, 13.2 and 13.3 s, about as long as
+0.1.1's last key to result (14.0, 11.6, 11.4 s): the check is not faster, it no longer blocks the page.
+Every run inserted 3,010 nodes and 2,999 connectors with no page error. The machine was shared with
+other agents' builds; the same chart measured 4.4 to 6.8 s per check earlier the same day.
+
+| Command | Result |
+| --- | --- |
+| `node tests/perf/startup.mjs --runs 15 .scratch/before-dist dist` (both builds in turns, one uncounted load each first) | 0.1.1: 584,734 bytes of scripts, ready 128.2 ms (113.9 to 164.7), DOMContentLoaded 100.2 ms, heap after GC 3.13 MB; 0.1.2: 804,623 bytes, 135.5 ms (122.1 to 193.8), 105.1 ms, 3.15 MB |
+| a scratch script reading the worker's heap through the DevTools protocol (`Target.attachToTarget`, `HeapProfiler.collectGarbage`, `Runtime.getHeapUsage`) | no worker before the first check; after a check of 2,997 nodes in 10 subgraphs 1.73 MB used of a 5.77 MB heap, 3 s later 1.73 MB of 2.10 MB |
+| a scratch script timing `app.exportFile` of a selection of flat boxes in the page, both builds, one run each | 20,000 nodes: 3,043 ms on 0.1.1, 20 ms on 0.1.2; 50,000: 10,078 ms and 60 ms |
+| `ls -l dist/assets dist-single` after the final build | `main-BbWkENTM.js` 317,133 bytes, `scene-DWQ3DznS.js` 487,490, `main-BSdoVOm_.css` 11,814, `bench-CuhLT4Hn.js` 8,035 (benchmark page only); `ronin-canvas.html` 816,232 bytes (0.1.1: 596,292) |
+
+**The final source**
+
+| Command | Result |
+| --- | --- |
+| `npm run test:all` (writes `tests/last-run.txt`) | build ok (2.1 s, type check included); unit 141 passed, 0 failed (1.5 s); end-to-end 34 passed, 0 failed (38.0 s); the selection test logged "JSON export of the selection: 37 ms" |
+| `ls tests/e2e/` after it | `app.e2e.test.mjs`, `harness.mjs`, `scripts.e2e.test.mjs`: no `.downloads` |
+| `netstat -ano`, filtered for 127.0.0.1:47240 to 47249 | nothing listening |
+| `npm run build && node scripts/screenshots.mjs 04 wave3` | `04-mermaid-import-beside-source.png` recaptured and three new files; see below |
+
+**Screenshots checked.** Each PNG was opened and looked at; all are real captures of the 0.1.2 build in
+Chrome and match their captions in `docs/screenshots/README.md` and the manifest:
+
+| File | Note |
+| --- | --- |
+| `04-mermaid-import-beside-source.png` | Recaptured: the same picture as before, the drawer's result now coming from the worker. |
+| `wave3-mermaid-checking-in-worker.png` (new) | The drawer while the worker checks 2,997 nodes in 10 subgraphs: dashed status line "Checking the diagram…"; meanwhile a box was placed on the canvas and labelled "Placed during the check" (the script fails if the check had already ended). |
+| `wave3-damaged-autosave-kept.png` (new) | A cut-off autosave: the previous drawing is open and the notice says the unreadable record is kept as "damaged". |
+| `wave3-export-failed.png` (new) | A PNG export whose `toBlob` throws (simulated by the script, as the notice says): "Export failed: ... Nothing was saved." with the dialog still open. |
+
+**Release.** `builds/ronin-canvas/` is rebuilt from the commit that adds this section, in a fresh clone
+(`npm ci`, `npm run test:all` in the clone), as 0.1.2: the single file, the site without the benchmark
+page, the source archive made by `git archive`, LICENSE, THIRD_PARTY_NOTICES.md, SHA256SUMS.txt and
+BUILD.txt; the 0.1.1 files are removed. `BUILD.txt` names the commit and the exact commands and records
+the clone's test results and the check of the opened release (the single file from disk, the site from
+a static server on 127.0.0.1:47243).
+
+### Still open after wave 3
+
+| Severity | Issue |
+| --- | --- |
+| low | The arrows and Delete act on the canvas selection while a toolbar or panel button has the focus. Kept by decision (D20): after a click on a tool or inspector button the focus stays on it, and nudging or deleting right after is the common case. The owner may decide otherwise. |
+| low | A chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which does not respond while it works, as in 0.1.1 (D16). |
+| low | The check of a very large chart still takes seconds in the worker (11 to 13 s for 3,000 nodes in 10 subgraphs on the busy machine); the page responds meanwhile and the status line says the check is running. |
+| low | The page's scripts grew by 219,889 bytes (the worker's code is a second copy of dagre, marked, Prism and the parsers) and start-up by 7 ms at the median (D14). |
+| low | A dropped `.mmd` file that the browser cannot read gives no notice: `file.text()` rejects with no catch in `bindDrop` (`src/ui/app.ts`). Found in wave 3, not fixed (it predates 0.1.2). |
+| low | A stored autosave record with no text at all, which the app never writes, is still treated as no autosave and is written over by the next autosave (D19). |
+
+Not checked, because it needs what this machine or this task does not have: other browsers (Edge,
+Firefox, Safari) and systems, device scales above 1, touch and a real trackpad, the system clipboard and
+drag and drop from a file manager, screen readers, the GitHub Actions workflow (no remote), and a
+browser without worker support (the fallbacks are unit-tested with a fake worker only).
+
+### Processes and scratch (wave 3)
+
+Every server started in this wave was stopped: the harness, the probes and the screenshot script start
+and stop their own servers and browser. After the final test run `netstat` showed nothing listening on
+47240 to 47249, and no process whose command line names this project was running. The release check that
+follows the commit stops its own static server; then `.scratch/` (the 0.1.1 clone and build, the release
+clone, the calibration scripts, `tmp`) is deleted and the ports are checked again.

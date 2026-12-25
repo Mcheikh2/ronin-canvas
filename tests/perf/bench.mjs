@@ -7,15 +7,14 @@
 //
 // Results: tests/perf/results/latest.json (and a dated copy) plus a Markdown table on stdout.
 
-import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
 import { chromium } from "playwright-core";
+import { PORT, startPreview } from "../e2e/harness.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PORT = 47241;
 const quick = process.argv.includes("--quick");
 const chromePath = process.env.CHROME_PATH;
 if (!chromePath || !existsSync(chromePath)) {
@@ -27,21 +26,12 @@ if (!existsSync(join(root, "dist", "bench.html"))) {
   process.exit(2);
 }
 
-const server = spawn(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
-const stop = () => {
-  if (!server.killed) server.kill();
-};
+// The same start-up as the end-to-end tests: when the preview cannot start (the port is taken, or Vite 8
+// refuses a second preview of the same folder), the error carries Vite's own output. Before 0.1.2 this
+// script read only Vite's standard output and said no more than "vite preview exited with 1".
+const preview = await startPreview();
+const stop = () => preview.stop();
 process.on("exit", stop);
-await new Promise((resolve, reject) => {
-  const t = setTimeout(() => reject(new Error("vite preview did not start")), 20000);
-  server.stdout.on("data", (d) => {
-    if (String(d).includes(String(PORT))) {
-      clearTimeout(t);
-      resolve();
-    }
-  });
-  server.on("exit", (code) => reject(new Error(`vite preview exited with ${code}`)));
-});
 
 const flags = ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-precise-memory-info"];
 const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: flags });

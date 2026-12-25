@@ -3,6 +3,58 @@
 All notable changes to Ronin Canvas. The format follows Keep a Changelog; versions follow Semantic
 Versioning.
 
+## [0.1.2] - 2026-12-26
+
+Wave 3 improvements; see `VERIFICATION.md`, "Wave 3 improvements".
+
+### Changed
+
+- The Mermaid drawer checks the source in a Web Worker (parsing and dagre layout), so the page stays
+  responsive while a large chart is checked. For 2,997 nodes in 10 subgraphs in Chrome 159, the longest
+  main-thread task while pasting, typing and inserting went from 7.1 s, 11.8 s and 10.8 s to 51 ms,
+  under 50 ms and under 50 ms (medians of 3 runs, `tests/perf/mermaid-drawer.mjs`).
+- A newer source stops the check of an older one (the busy worker is replaced), and Insert reuses the
+  check of the same source instead of running the import again: Insert of that chart took 10.9 s and
+  now takes about 0.1 s.
+- While a check takes longer than 150 ms, the drawer's status line says so ("Checking the diagram…",
+  dashed border).
+- A chart whose layout needs more stack than a worker has (a plain chain of about 1,000 nodes or more)
+  is handed back to the page and laid out there, as 0.1.1 did.
+- Content Security Policy: `worker-src blob:` (was `'none'`) in both builds, for the worker the page
+  starts from its own code; `connect-src 'none'` holds inside the worker too.
+- The page carries the worker's code: 804,623 bytes of JavaScript in the site build (was 584,734) and
+  816,232 bytes for the single file (was 596,292). Start-up: ready after 135.5 ms instead of 128.2 ms
+  (medians of 15 loads in turns, `tests/perf/startup.mjs`).
+
+### Fixed
+
+- A damaged autosave (not one written by a newer version) is copied to a `damaged` record before
+  anything is autosaved over it, and the start-up notice says so. It used to be overwritten by the first
+  edit, or 0.8 s after start-up when the previous drawing was opened in its place.
+- An export that fails for a reason of the browser's (for example a canvas it cannot encode) shows
+  "Export failed: ... Nothing was saved." and the dialog stays open. It used to escape as an unhandled
+  rejection, with no notice.
+- Exporting a selection as JSON is linear in the size of the selection: 29,850 selected nodes took 2.1 s
+  and now take 37 ms (50,000 flat nodes: 10.1 s, now 60 ms).
+- Test and benchmark scripts: the preview start-up waits for Vite's "Local:" line (Vite's error for a
+  port in use names the port too and was taken for a server that had started); `tests/perf/bench.mjs`
+  shows Vite's own message when the preview cannot start; a `--test-name-pattern` run that matches no
+  end-to-end test ends, where it used to run for ever with the preview, the canary server and Chrome
+  open; the end-to-end run removes its `tests/e2e/.downloads/` folder when it ends.
+
+### Added
+
+- `tests/perf/mermaid-drawer.mjs` (responsiveness of the page while the drawer works: long tasks, frame
+  gaps, event timing), `tests/perf/mermaid-gen.mjs` (the generated charts) and `tests/perf/startup.mjs`
+  (start-up of two builds, measured in turns).
+
+### Tests
+
+- 141 unit tests and 34 end-to-end tests (from 127 and 23). On 0.1.1, the new responsiveness test
+  fails at its first assertion (the check of 1,500 nodes was one 3,002 ms task), and so do the worker,
+  policy, damaged-autosave, export-failure and large-selection tests and the three script tests. A new
+  test shows that a worker started from a `blob:` URL cannot fetch either (`connect-src 'none'`).
+
 ## [0.1.1] - 2026-12-25
 
 Fixes from the independent review (wave 2); see `VERIFICATION.md`.

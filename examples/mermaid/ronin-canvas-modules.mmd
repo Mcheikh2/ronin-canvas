@@ -1,4 +1,4 @@
-%% The module map of Ronin Canvas itself, copied from ARCHITECTURE.md.
+%% The module map of Ronin Canvas itself, copied from ARCHITECTURE.md as of 0.1.1 (before the Mermaid worker).
 flowchart LR
   subgraph core["src/core — no DOM, unit tested in Node"]
     types[types + ids] --> store[DocStore<br/>transactions, undo/redo]

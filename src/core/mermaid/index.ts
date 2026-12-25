@@ -5,10 +5,11 @@ import type { Measurer } from "../text/measure.ts";
 import type { Bounds, Fragment } from "../types.ts";
 import { detectDiagram, MermaidError, stripFrontMatter, type MermaidWarning } from "./common.ts";
 import { parseFlowchart } from "./flowchart.ts";
-import { layoutFlowchart } from "./layout.ts";
+import { layoutFlowchart, type LayoutHooks } from "./layout.ts";
 import { layoutSequence, parseSequence } from "./sequence.ts";
 
 export { MermaidError, type MermaidWarning } from "./common.ts";
+export type { LayoutHooks } from "./layout.ts";
 
 export interface MermaidImport {
   kind: "flowchart" | "sequence";
@@ -22,7 +23,7 @@ export interface MermaidImport {
 /** The placeholder layer id used in returned fragments; insertFragment() puts everything on a real layer. */
 export const IMPORT_LAYER = "layer-import";
 
-export function importMermaid(source: string, m: Measurer): MermaidImport {
+export function importMermaid(source: string, m: Measurer, hooks: LayoutHooks = {}): MermaidImport {
   const { body, title } = stripFrontMatter(source);
   const found = detectDiagram(body);
   if (!found.kind) {
@@ -31,7 +32,7 @@ export function importMermaid(source: string, m: Measurer): MermaidImport {
   }
   if (found.kind === "flowchart") {
     const graph = parseFlowchart(body, title);
-    const { fragment, bounds, warnings } = layoutFlowchart(graph, m);
+    const { fragment, bounds, warnings } = layoutFlowchart(graph, m, hooks);
     return {
       kind: "flowchart",
       title,

@@ -4,25 +4,43 @@
 //   npm run test:e2e
 
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { CANARY, chooseFile, download, downloads, hostPoint, inApp, launch, noticeText, openApp, root, session, startCanary, startPreview, toScreen, waitUntil } from "./harness.mjs";
+import { generateFlowchart } from "../perf/mermaid-gen.mjs";
+import { CANARY, chooseFile, download, downloads, hostPoint, inApp, launch, noticeText, openApp, removeDownloads, root, session, startCanary, startPreview, toScreen, waitUntil } from "./harness.mjs";
 
 let preview;
 let canary;
 let browser;
+let starting = null;
+let finished = false;
+
+async function stopAll() {
+  const [b, p, c] = [browser, preview, canary];
+  browser = preview = canary = undefined;
+  await b?.close();
+  p?.stop();
+  await c?.stop();
+  removeDownloads();
+}
 
 before(async () => {
-  preview = await startPreview();
-  canary = await startCanary();
-  browser = await launch();
+  starting = (async () => {
+    preview = await startPreview();
+    canary = await startCanary();
+    browser = await launch();
+  })();
+  await starting;
+  // When --test-name-pattern matches no test in this file, Node 24 runs `after` while this hook is still
+  // starting the servers; they then kept the run alive for ever (seen in wave 3). Stop them here instead.
+  if (finished) await stopAll();
 });
 
 after(async () => {
-  await browser?.close();
-  preview?.stop();
-  await canary?.stop();
+  finished = true;
+  await starting?.catch(() => undefined);
+  await stopAll();
 });
 
 /** Fails on console errors (CSP violations show up there), page errors and requests to other hosts. */
@@ -356,6 +374,35 @@ describe("persistence", () => {
       assertClean(s);
     });
   });
+
+  it("keeps a damaged autosave aside before anything is autosaved over it", async () => {
+    await session(browser, {}, async (s) => {
+      const { page } = s;
+      const earlier = JSON.stringify({ format: "ronin-canvas", version: 1, meta: { title: "Earlier drawing" }, layers: [{ id: "l", name: "Drawing", visible: true, locked: false }], nodes: [{ id: "n", type: "box", layer: "l", x: 0, y: 0, w: 160, h: 80, text: "Earlier" }], edges: [] });
+      await putRecord(page, "previous", { json: earlier, title: "Earlier drawing", savedAt: new Date().toISOString() });
+      await putRecord(page, "current", { json: "{damaged", title: "Damaged", savedAt: new Date().toISOString() });
+      await page.reload();
+      await page.waitForSelector("html[data-ready]");
+      const notice = await noticeText(page);
+      await waitUntil(page, (app) => app.store.nodes.size === 1, null, { what: "the previous drawing" });
+      // Opening the previous drawing is autosaved 800 ms later, and so is the first edit.
+      await page.keyboard.press("b");
+      const p = await hostPoint(page, 80, 80);
+      await page.mouse.click(p.x, p.y);
+      await page.keyboard.type("After the notice");
+      await page.keyboard.press("Enter");
+      let current = "";
+      for (let i = 0; i < 50 && !current.includes("After the notice"); i++) {
+        await page.waitForTimeout(100);
+        current = (await storedJson(page, "current")) ?? "";
+      }
+      assert.match(current, /After the notice/);
+      // Before 0.1.2 nothing kept it: that autosave wrote over the only copy.
+      assert.equal(await storedJson(page, "damaged"), "{damaged");
+      assert.match(notice, /The autosaved drawing could not be read \(.+\)\. The previous autosave was opened instead\. The unreadable record is kept in this browser's storage as "damaged"/);
+      assertClean(s);
+    });
+  });
 });
 
 describe("Mermaid import", () => {
@@ -399,6 +446,113 @@ describe("Mermaid import", () => {
     await page.keyboard.press("Control+Enter");
     await waitUntil(page, (app) => app.store.edges.size === 7, null, { what: "messages" });
     assert.equal(await inApp(page, (app) => [...app.store.nodes.values()].filter((n) => n.type === "lifeline").length), 4);
+    assertClean(s);
+    });
+  });
+
+  // 0.1.1 ran the drawer's check, dagre layout included, on the page's main thread after every pause in
+  // typing, and Insert ran it again (wave-2 review: 4.7 s for 2,999 nodes in 10 subgraphs). On 0.1.1 this
+  // test fails at its first assertion: the check of these 1,500 nodes is one main-thread task of over a
+  // second.
+  it("checks a large chart in the worker without blocking the page; a newer source stops the older check; Insert reuses the check", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    await page.getByRole("button", { name: "Import Mermaid" }).first().click();
+    await page.waitForFunction(() => document.querySelector(".mm-status")?.textContent?.startsWith("Flowchart:"), null, { timeout: 10000 });
+    await page.evaluate(() => {
+      window.__longTasks = [];
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) window.__longTasks.push(Math.round(e.duration));
+      }).observe({ type: "longtask" });
+    });
+    const longest = () => page.evaluate(() => Math.max(0, ...window.__longTasks));
+    // A paste as the page sees one: the text box's value and the input event a paste sends.
+    const paste = (text) =>
+      page.evaluate((t) => {
+        const box = document.querySelector(".mm-source");
+        box.value = t;
+        box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));
+      }, text);
+    const big = generateFlowchart({ nodes: 1500, subgraphs: 10 });
+    await paste(big.source);
+    await page.waitForFunction(() => document.querySelector(".mm-status")?.textContent?.startsWith("Flowchart: 1500 nodes, 1499 links, 10 frames"), null, { timeout: 60000 });
+    let worst = await longest();
+    assert.ok(worst < 200, `the check blocked the page: its longest main-thread task took ${worst} ms`);
+
+    // While the check of one source runs in the worker, a newer source stops it.
+    await paste(`${big.source}\n  n1499 --> extra[Extra]`);
+    await waitUntil(page, (app) => app.mermaidJobs.busy, null, { what: "the check of the changed source" });
+    await paste(`${big.source}\n  n1499 --> extra[Extra]\n  extra --> more[More]`);
+    await page.waitForFunction(() => document.querySelector(".mm-status")?.textContent?.startsWith("Flowchart: 1502 nodes, 1501 links, 10 frames"), null, { timeout: 60000 });
+    const checked = await inApp(page, (app) => ({ ...app.mermaidJobs.stats }));
+    assert.equal(checked.cancelled, 1, "the older check was stopped");
+    assert.equal(checked.mainThread, 0, "every check ran in the worker");
+    assert.equal(checked.workers, 2, "the stopped check's worker was replaced");
+
+    // Insert takes the check's result: no new job, and no long task while 1,512 nodes go in.
+    await page.getByRole("button", { name: "Insert the diagram" }).click();
+    await waitUntil(page, (app) => app.store.nodes.size === 1512, null, { what: "the inserted chart" });
+    const inserted = await inApp(page, (app) => ({ ...app.mermaidJobs.stats }));
+    assert.equal(inserted.started, checked.started, "Insert started no job of its own");
+    assert.equal(inserted.reused, checked.reused + 1, "Insert reused the check");
+    await page.waitForTimeout(1200); // the drawing, connector routing and the autosave (0.8 s after a change)
+    worst = await longest();
+    assert.ok(worst < 200, `the longest main-thread task took ${worst} ms`);
+    assert.equal(await inApp(page, (app) => app.store.edges.size), 1501);
+    assertClean(s);
+    });
+  });
+
+  it("lays out in the worker exactly as on the main thread, with the page's own fonts", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    const read = (name) => readFileSync(join(root, "examples", "mermaid", name), "utf8");
+    const sources = {
+      modules: read("ronin-canvas-modules.mmd"),
+      swarm: read("ronin-swarm-architecture.mmd"),
+      sequence: read("autosave-sequence.mmd"),
+      labels: 'flowchart LR\n  A["A label long enough to wrap onto a second line"] -->|"an edge label"| B(Rounded)\n  B -.->|dotted| C{Decision?}\n  C ==> D[[Subroutine]]\n  subgraph S [A subgraph title, also measured]\n    D\n  end',
+      generated: generateFlowchart({ nodes: 300, subgraphs: 3 }).source,
+    };
+    const out = await inApp(page, async (app, srcs) => {
+      // Edge ids are random (newId); everything else must match to the last unit.
+      const strip = (r) => JSON.stringify({ ...r, fragment: { ...r.fragment, edges: r.fragment.edges.map(({ id, ...e }) => e) } });
+      const res = {};
+      for (const [k, src] of Object.entries(srcs)) {
+        const main = strip(app.parseMermaid(src));
+        const jobs = app.newMermaidJobs();
+        const worker = strip(await jobs.run(src));
+        res[k] = { same: main === worker, chars: main.length, ...jobs.stats };
+        jobs.dispose();
+      }
+      return res;
+    }, sources);
+    for (const [k, r] of Object.entries(out)) {
+      assert.ok(r.same, `${k}: the worker's layout differs from the main thread's`);
+      assert.equal(r.workers, 1, `${k}: ran in a worker`);
+      assert.equal(r.mainThread, 0, `${k}: nothing ran on the main thread`);
+    }
+    assertClean(s);
+    });
+  });
+
+  it("hands a chart whose layout needs more stack than a worker has back to the page", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    // A plain chain of 1,500 nodes: dagre recurses along it. In Chrome 159 a worker's stack overflowed from
+    // about 1,000 nodes, the page's from about 2,100 (0.1.1 imported this chain on the page).
+    const chain = ["flowchart TD", ...Array.from({ length: 1499 }, (_, i) => `  n${i} --> n${i + 1}`)].join("\n");
+    const r = await inApp(page, async (app, src) => {
+      const jobs = app.newMermaidJobs();
+      const result = await jobs.run(src);
+      const out = { nodes: result.stats.nodes, warnings: result.warnings.length, ...jobs.stats };
+      jobs.dispose();
+      return out;
+    }, chain);
+    assert.equal(r.nodes, 1500);
+    assert.equal(r.warnings, 0, "laid out as on the page, not flattened");
+    assert.equal(r.deep, 1, "the worker handed it back");
+    assert.equal(r.mainThread, 1);
     assertClean(s);
     });
   });
@@ -458,6 +612,33 @@ describe("export", () => {
     const w = bytes.readUInt32BE(16);
     const h = bytes.readUInt32BE(20);
     assert.equal(`${w.toLocaleString("en")} × ${h.toLocaleString("en")} pixels`, expected);
+    assertClean(s);
+    });
+  });
+
+  it("reports an export that fails for a reason of the browser's and keeps the dialog open", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    const p = await hostPoint(page, 160, 140);
+    await page.mouse.dblclick(p.x, p.y);
+    await page.keyboard.type("Box");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    // Not one of the export's own checks (ExportError): the browser cannot encode the canvas.
+    await page.evaluate(() => {
+      HTMLCanvasElement.prototype.toBlob = function () {
+        throw new DOMException("the canvas could not be encoded", "EncodingError");
+      };
+    });
+    await page.keyboard.press("Control+e");
+    const dialog = page.locator("dialog.export-dialog");
+    await dialog.waitFor({ state: "visible" });
+    await dialog.getByLabel("PNG (image)").check();
+    await dialog.getByRole("button", { name: "Export" }).click();
+    // Before 0.1.2 the error escaped as an unhandled rejection: no notice, only a page error.
+    await page.waitForFunction(() => document.querySelector(".notice:not([hidden])")?.textContent?.includes("Export failed"), null, { timeout: 5000 });
+    assert.match(await noticeText(page), /Export failed: the canvas could not be encoded\. Nothing was saved\./);
+    assert.equal(await dialog.isVisible(), true, "the dialog stays open");
     assertClean(s);
     });
   });
@@ -529,11 +710,35 @@ describe("plugins and notes", () => {
     await page.getByRole("button", { name: "Import Mermaid" }).first().click();
     await page.getByRole("textbox", { name: "Mermaid source" }).fill(`flowchart LR\n  A["<img src='${CANARY}/mm.png'>"] --> B[<a href='${CANARY}/mm-link'>x</a>]`);
     await page.getByRole("button", { name: "Insert the diagram" }).click();
+    // Insert waits for the worker's layout: the export below must hold the imported labels.
+    await waitUntil(page, (app) => app.store.nodes.size === 3, null, { what: "the imported nodes" });
     await page.keyboard.press("Control+e");
     await download(page, () => page.locator("dialog.export-dialog").getByRole("button", { name: "Export" }).click());
     await page.waitForTimeout(500);
     assert.deepEqual(canary.hits, [], "the canary server was never contacted");
     assertClean(s);
+    });
+  });
+
+  it("holds a worker started from a blob: URL to the page's connect-src 'none'", async () => {
+    // Since 0.1.2 the policy allows workers from blob: URLs (the Mermaid check). Such a worker inherits the
+    // page's policy: one made here, from the test, cannot reach the canary server either.
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    const outcome = await page.evaluate((url) => new Promise((resolve) => {
+      const code = `fetch(${JSON.stringify(url)}).then(() => postMessage("fetched"), (e) => postMessage("refused: " + e.name))`;
+      const w = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      w.onmessage = (e) => {
+        w.terminate();
+        resolve(e.data);
+      };
+    }), `${CANARY}/from-a-worker`);
+    assert.equal(outcome, "refused: TypeError");
+    await page.waitForTimeout(300);
+    assert.deepEqual(canary.hits, [], "the canary server was never contacted");
+    // The browser reports the refused request as a policy violation, nothing else.
+    assert.ok(s.problems.every((p) => /Content Security Policy|connect-src/.test(p)), JSON.stringify(s.problems));
+    assert.deepEqual(s.outside, []);
     });
   });
 });
@@ -713,6 +918,53 @@ describe("export options", () => {
     const json = await download(page, () => dialog.getByRole("button", { name: "Export" }).click());
     assert.match(json.name, /-selection\.rcanvas\.json$/);
     assert.deepEqual(JSON.parse(json.text()).nodes.map((n) => n.text), ["Keep"]);
+    assertClean(s);
+    });
+  });
+
+  it("exports a selection of 29,850 nodes as JSON in linear time, keeping only the parents it exports", async () => {
+    await session(browser, {}, async (s) => {
+    const { page } = s;
+    // 300 frames of 99 boxes, opened as a file. Selected: frames 0 to 149 (their boxes come with them) and
+    // the boxes of frames 150 to 299 without their frames.
+    const picked = await inApp(page, async (app) => {
+      const nodes = [];
+      for (let f = 0; f < 300; f++) {
+        const fx = (f % 20) * 2200;
+        const fy = Math.floor(f / 20) * 1500;
+        nodes.push({ id: `f${f}`, type: "frame", layer: "l", x: fx, y: fy, w: 2100, h: 1400, text: `Frame ${f}` });
+        for (let i = 0; i < 99; i++) nodes.push({ id: `f${f}b${i}`, type: "box", layer: "l", parent: `f${f}`, x: fx + 20 + (i % 11) * 180, y: fy + 60 + Math.floor(i / 11) * 140, w: 140, h: 80, text: `Box ${f}.${i}` });
+      }
+      const text = JSON.stringify({ format: "ronin-canvas", version: 1, meta: { title: "Large selection" }, layers: [{ id: "l", name: "Drawing", visible: true, locked: false }], nodes, edges: [] });
+      await app.openFileObject(new File([text], "large.rcanvas.json", { type: "application/json" }));
+      const ids = [];
+      for (let f = 0; f < 300; f++) {
+        if (f < 150) ids.push(`f${f}`);
+        else for (let i = 0; i < 99; i++) ids.push(`f${f}b${i}`);
+      }
+      app.selection.set(ids);
+      return { nodes: app.store.nodes.size, selected: app.selection.nodes.length };
+    });
+    assert.deepEqual(picked, { nodes: 30000, selected: 150 + 150 * 99 });
+    const file = await download(page, () =>
+      inApp(page, async (app) => {
+        const t0 = performance.now();
+        await app.exportFile("json", { selectionOnly: true, titleBlock: true, background: "vellum", embedFonts: false, scale: 1 });
+        window.__exportMs = performance.now() - t0;
+      }),
+    );
+    const ms = await page.evaluate(() => window.__exportMs);
+    const doc = JSON.parse(file.text());
+    assert.equal(doc.nodes.length, 150 + 150 * 99 * 2);
+    const wrong = doc.nodes.filter((n) => {
+      const f = /^f(\d+)b/.exec(n.id);
+      if (!f) return n.parent !== null;
+      return Number(f[1]) < 150 ? n.parent !== `f${f[1]}` : n.parent !== null;
+    });
+    assert.deepEqual(wrong.slice(0, 3), [], "a box keeps its frame only when the frame is exported too");
+    // 0.1.1 searched the node list for each node's parent: 2.1 s for this selection in Chrome 159.
+    console.log(`  JSON export of the selection: ${Math.round(ms)} ms`);
+    assert.ok(ms < 1000, `the export took ${Math.round(ms)} ms`);
     assertClean(s);
     });
   });
@@ -1018,11 +1270,28 @@ describe("single-file build", () => {
     const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? "");
     assert.match(csp, /script-src 'sha256-/);
     assert.match(csp, /connect-src 'none'/);
+    assert.match(csp, /worker-src blob:;/, "workers only from blob: URLs");
     await page.keyboard.press("b");
     const p = await hostPoint(page, 160, 140);
     await page.mouse.click(p.x, p.y);
     assert.equal((await counts(page)).nodes, 1);
+    // The Mermaid worker starts from a blob: URL inside the page's policy, also from disk.
+    await page.getByRole("button", { name: "Import Mermaid" }).first().click();
+    await page.waitForFunction(() => document.querySelector(".mm-status")?.textContent?.startsWith("Flowchart:"), null, { timeout: 10000 });
+    await page.getByRole("button", { name: "Insert the diagram" }).click();
+    await waitUntil(page, (app) => app.store.nodes.size > 1, null, { what: "the imported sample" });
+    const jobs = await inApp(page, (app) => ({ ...app.mermaidJobs.stats, fallback: app.mermaidJobs.fallbackReason }));
+    assert.equal(jobs.workers, 1);
+    assert.equal(jobs.mainThread, 0);
+    assert.equal(jobs.fallback, null);
     assertClean(s);
     });
+  });
+
+  it("serves the site build with the same policy for workers", async () => {
+    const html = readFileSync(join(root, "dist", "index.html"), "utf8");
+    assert.match(html, /worker-src blob:;/);
+    assert.match(html, /script-src 'self'/);
+    assert.match(html, /connect-src 'none'/);
   });
 });

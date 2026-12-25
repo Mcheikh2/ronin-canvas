@@ -2,11 +2,12 @@
 // status line, the Mermaid drawer and the dialogs. Built with DOM calls; document text is only ever set
 // through textContent or value.
 
-import { MermaidError } from "../core/mermaid/index.ts";
+import { MermaidError, type MermaidImport } from "../core/mermaid/index.ts";
 import type { DocMeta } from "../core/types.ts";
 import type { App } from "./app.ts";
 import { TOOLS, type ToolId } from "./app.ts";
 import { button, h, pickFile } from "./dom.ts";
+import { CancelledError } from "./mermaid-jobs.ts";
 
 export interface Shell {
   root: HTMLElement;
@@ -162,7 +163,7 @@ export function buildShell(root: HTMLElement, app: App): Shell {
   const mmSource = h("textarea", { class: "mm-source", "aria-label": "Mermaid source", spellcheck: "false", wrap: "off" });
   mmSource.value = SAMPLE_MERMAID;
   const mmStatus = h("div", { class: "mm-status", role: "status", "aria-live": "polite" });
-  const mmInsert = button("Insert the diagram", { text: "Insert", className: "btn btn-solid", title: "Insert (Ctrl+Enter)", onClick: () => insertMermaid() });
+  const mmInsert = button("Insert the diagram", { text: "Insert", className: "btn btn-solid", title: "Insert (Ctrl+Enter)", onClick: () => void insertMermaid() });
   const mmLoad = button("Load a Mermaid file", { text: "Load .mmd…", className: "btn btn-line", onClick: () => void loadMermaidFile() });
   const mmClose = button("Close the Mermaid drawer", { icon: "close", className: "btn icon-btn", onClick: () => closeDrawer() });
   const drawer = h(
@@ -174,25 +175,57 @@ export function buildShell(root: HTMLElement, app: App): Shell {
     mmStatus,
     h("div", { class: "mm-actions" }, mmInsert, mmLoad),
   );
+  // The check and Insert run in the Mermaid worker (app.mermaidJobs), so the page keeps responding while a
+  // large chart is laid out. The newest source wins: a check still running for an older source is stopped.
+  // Insert takes the check's result when it is for the same source, or waits for that check.
   let parseTimer: ReturnType<typeof setTimeout> | null = null;
+  let busyTimer: ReturnType<typeof setTimeout> | null = null;
+  let inserting = false;
+  const setStatus = (kind: "" | "ok" | "bad" | "busy", text: string) => {
+    mmStatus.className = kind ? `mm-status ${kind}` : "mm-status";
+    mmStatus.textContent = text;
+  };
+  const showResult = (r: MermaidImport) => {
+    const s = r.stats;
+    setStatus("ok", `${r.kind === "flowchart" ? "Flowchart" : "Sequence diagram"}: ${s.nodes} ${r.kind === "flowchart" ? "nodes" : "participants"}, ${s.edges} ${r.kind === "flowchart" ? "links" : "messages"}, ${s.frames} frames.`);
+    for (const w of r.warnings.slice(0, 6)) mmStatus.append(h("div", { class: "mm-warn" }, `Line ${w.line}: ${w.message}`));
+  };
+  const showError = (err: unknown) => setStatus("bad", err instanceof MermaidError ? `Error at ${err.message}` : `Error: ${(err as Error).message}`);
+  const stopBusy = () => {
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = null;
+  };
+  /** Says that a job is running once it has taken 150 ms, so quick checks never flicker. */
+  const showBusySoon = (src: string, text: string) => {
+    stopBusy();
+    busyTimer = setTimeout(() => {
+      busyTimer = null;
+      if (mmSource.value === src && app.mermaidJobs.busy) setStatus("busy", text);
+    }, 150);
+  };
   const checkMermaid = () => {
+    if (parseTimer) clearTimeout(parseTimer);
+    parseTimer = null;
     const src = mmSource.value;
-    mmStatus.textContent = "";
-    mmStatus.className = "mm-status";
     if (!src.trim()) {
-      mmStatus.textContent = "Paste or type Mermaid source.";
+      app.mermaidJobs.cancel();
+      stopBusy();
+      setStatus("", "Paste or type Mermaid source.");
       return;
     }
-    try {
-      const r = app.parseMermaid(src);
-      const s = r.stats;
-      mmStatus.textContent = `${r.kind === "flowchart" ? "Flowchart" : "Sequence diagram"}: ${s.nodes} ${r.kind === "flowchart" ? "nodes" : "participants"}, ${s.edges} ${r.kind === "flowchart" ? "links" : "messages"}, ${s.frames} frames.`;
-      mmStatus.classList.add("ok");
-      for (const w of r.warnings.slice(0, 6)) mmStatus.append(h("div", { class: "mm-warn" }, `Line ${w.line}: ${w.message}`));
-    } catch (err) {
-      mmStatus.classList.add("bad");
-      mmStatus.textContent = err instanceof MermaidError ? `Error at ${err.message}` : `Error: ${(err as Error).message}`;
-    }
+    showBusySoon(src, "Checking the diagram…");
+    app.mermaidJobs.run(src).then(
+      (r) => {
+        if (mmSource.value !== src) return;
+        stopBusy();
+        showResult(r);
+      },
+      (err: unknown) => {
+        if (err instanceof CancelledError || mmSource.value !== src) return;
+        stopBusy();
+        showError(err);
+      },
+    );
   };
   mmSource.addEventListener("input", () => {
     if (parseTimer) clearTimeout(parseTimer);
@@ -201,13 +234,38 @@ export function buildShell(root: HTMLElement, app: App): Shell {
   mmSource.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      insertMermaid();
+      void insertMermaid();
     }
     if (e.key === "Escape") closeDrawer();
   });
-  const insertMermaid = () => {
-    if (app.insertMermaid(mmSource.value)) app.host.focus();
-    else checkMermaid();
+  const insertMermaid = async () => {
+    if (inserting) return;
+    const src = mmSource.value;
+    if (!src.trim()) {
+      checkMermaid();
+      return;
+    }
+    // This job is the check of the source as it stands, too.
+    if (parseTimer) clearTimeout(parseTimer);
+    parseTimer = null;
+    inserting = true;
+    showBusySoon(src, "Laying out the diagram to insert it…");
+    try {
+      const r = await app.mermaidJobs.run(src);
+      stopBusy();
+      if (mmSource.value === src) showResult(r);
+      if (app.insertImport(r)) app.host.focus();
+    } catch (err) {
+      stopBusy();
+      if (err instanceof CancelledError) {
+        app.notice("Insert stopped: the Mermaid source changed before its layout was ready. Nothing was inserted.");
+      } else {
+        app.mermaidFailed(err);
+        if (mmSource.value === src) showError(err);
+      }
+    } finally {
+      inserting = false;
+    }
   };
   const loadMermaidFile = async () => {
     const f = await pickFile(".mmd,.mermaid,.md,.txt,text/plain");

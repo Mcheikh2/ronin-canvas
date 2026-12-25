@@ -5,8 +5,8 @@
 import { makeEdge, makeLayer, makeNode, type EdgeInit, type NodeInit } from "./document.ts";
 import { rectCenter, rectContainsPoint } from "./geometry.ts";
 import { newId } from "./ids.ts";
-import type { DocStore, TransactOptions, Transaction } from "./store.ts";
-import type { CanvasEdge, CanvasNode, Fragment, Group, Id, Layer, Rect } from "./types.ts";
+import type { DocSnapshot, DocStore, TransactOptions, Transaction } from "./store.ts";
+import type { CanvasEdge, CanvasNode, DocMeta, Fragment, Group, Id, Layer, Rect } from "./types.ts";
 
 export class CommandError extends Error {}
 
@@ -456,6 +456,23 @@ export function extractFragment(store: DocStore, ids: Iterable<Id>): Fragment {
   const assetIds = new Set(nodes.map((n) => (typeof n.data["asset"] === "string" ? (n.data["asset"] as string) : null)).filter((a): a is Id => a !== null));
   const assets = [...assetIds].map((a) => store.assets.get(a)).filter((a) => !!a) as Fragment["assets"];
   return { nodes, edges, groups, assets };
+}
+
+/**
+ * A fragment as a document of its own (Export, JSON, "Selection only"): every node and connector on the one
+ * layer given, and a node's parent kept only when the parent is in the fragment too. Linear in the
+ * fragment's size: 0.1.1 searched the node list for each node's parent (quadratic).
+ */
+export function fragmentDocument(meta: DocMeta, layer: Layer, fragment: Fragment): DocSnapshot {
+  const inside = new Set<Id>(fragment.nodes.map((n) => n.id));
+  return {
+    meta: { ...meta },
+    layers: [layer],
+    nodes: fragment.nodes.map((n) => ({ ...n, layer: layer.id, parent: n.parent !== null && inside.has(n.parent) ? n.parent : null })),
+    edges: fragment.edges.map((e) => ({ ...e, layer: layer.id })),
+    groups: fragment.groups,
+    assets: fragment.assets,
+  };
 }
 
 export interface InsertOptions {

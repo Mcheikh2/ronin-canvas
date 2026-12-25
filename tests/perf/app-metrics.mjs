@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
-import { BASE, inApp, launch, root, startPreview } from "../e2e/harness.mjs";
+import { BASE, inApp, launch, removeDownloads, root, startPreview } from "../e2e/harness.mjs";
 
 const RUNS = 5;
 const median = (xs) => {
@@ -138,6 +138,7 @@ try {
 } finally {
   await browser.close();
   preview.stop();
+  removeDownloads();
 }
 
 const dir = join(root, "tests", "perf", "results");

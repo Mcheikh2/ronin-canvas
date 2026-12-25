@@ -1,6 +1,7 @@
 // Autosave to IndexedDB. Two records: `current` (written 800 ms after the last change) and `previous` (the
 // drawing that was open before the last New / Open / example, so replacing a drawing never loses one).
-// A Web Lock keeps two tabs from overwriting each other's autosave.
+// A third, `damaged`, keeps the last `current` record that could not be opened at start-up, so the next
+// autosave does not destroy it. A Web Lock keeps two tabs from overwriting each other's autosave.
 
 const DB_NAME = "ronin-canvas";
 const STORE = "drawings";
@@ -13,6 +14,8 @@ export interface SavedDrawing {
 }
 
 export type AutosaveState = "idle" | "pending" | "saving" | "saved" | "failed" | "off";
+
+export type RecordKey = "current" | "previous" | "damaged";
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -90,7 +93,7 @@ export class Autosave {
     this.setState("off");
   }
 
-  async read(key: "current" | "previous"): Promise<SavedDrawing | null> {
+  async read(key: RecordKey): Promise<SavedDrawing | null> {
     if (!this.db) return null;
     const tx = this.db.transaction(STORE, "readonly");
     const v = (await req(tx.objectStore(STORE).get(key))) as SavedDrawing | undefined;
@@ -126,6 +129,21 @@ export class Autosave {
       this.lastError = err instanceof Error ? err.message : String(err);
       this.setState("failed");
     }
+  }
+
+  /**
+   * When the `current` record could not be opened at start-up (and was not written by a newer build, which
+   * suspends the autosave instead): copies it to `damaged`, replacing an older one, before anything is
+   * autosaved over it. Returns whether a record was kept.
+   */
+  async keepDamaged(): Promise<boolean> {
+    if (!this.db || this.readOnly) return false;
+    const tx = this.db.transaction(STORE, "readwrite");
+    const st = tx.objectStore(STORE);
+    const cur = await req(st.get("current"));
+    if (cur !== undefined) st.put(cur, "damaged");
+    await txDone(tx);
+    return cur !== undefined;
   }
 
   /** Before another drawing replaces the open one: keep the current record as `previous`. */

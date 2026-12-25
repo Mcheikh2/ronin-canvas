@@ -42,8 +42,16 @@ function edgeLabelSize(text: string, m: Measurer): { width: number; height: numb
   return { width: Math.ceil(w) + 12, height: Math.ceil(r.bottom) + 6 };
 }
 
+export interface LayoutHooks {
+  /**
+   * Told of every error dagre throws, also of one the layout recovers from by laying the chart out flat. The
+   * Mermaid worker uses it to notice a stack overflow, which the page's larger stack may not have.
+   */
+  onEngineError?: (err: unknown) => void;
+}
+
 /** Lays out the graph; coordinates start near (0, 0). The layer id is a placeholder the caller replaces. */
-export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResult {
+export function layoutFlowchart(graph: FlowchartGraph, m: Measurer, hooks: LayoutHooks = {}): LayoutResult {
   const warnings: MermaidWarning[] = [];
   const sizes = new Map<string, { w: number; h: number }>();
   for (const node of graph.nodes.values()) sizes.set(node.id, sizeForLabel(node.shape, node.label, m, { minW: 104, minH: 48, maxTextWidth: 200 }));
@@ -96,11 +104,13 @@ export function layoutFlowchart(graph: FlowchartGraph, m: Measurer): LayoutResul
       return layoutScopeWith(scope, direction, out, true);
     } catch (err) {
       if (!(err instanceof Error) || err instanceof MermaidError) throw err;
+      hooks.onEngineError?.(err);
       if (!flattened) warnings.push({ line: 1, message: `the layout engine failed on the subgraphs (${err.message}); they were laid out flat and their frames may overlap other boxes` });
       flattened = true;
       try {
         return layoutScopeWith(scope, direction, out, false);
       } catch (again) {
+        hooks.onEngineError?.(again);
         throw new MermaidError(1, 1, `the layout engine could not place this chart (${again instanceof Error ? again.message : String(again)})`);
       }
     }

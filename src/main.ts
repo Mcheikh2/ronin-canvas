@@ -6,8 +6,9 @@ import { createRegistry } from "./plugins.ts";
 import { loadFonts } from "./render/fonts.ts";
 import { createMeasurer } from "./render/measurer.ts";
 import { App } from "./ui/app.ts";
+import { canRunMermaidWorker, startMermaidWorker } from "./ui/start-mermaid-worker.ts";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.1.2";
 
 async function main(): Promise<void> {
   const root = document.getElementById("app");
@@ -15,7 +16,8 @@ async function main(): Promise<void> {
   const t0 = performance.now();
   await loadFonts();
   const types = createRegistry();
-  const app = new App(root, { types, measurer: createMeasurer(), autosave: true, examples: EXAMPLES });
+  const mermaidWorker = canRunMermaidWorker() ? startMermaidWorker : null;
+  const app = new App(root, { types, measurer: createMeasurer(), autosave: true, examples: EXAMPLES, mermaidWorker });
   await app.start();
   const ready = performance.now() - t0;
   // An automation handle for tests and scripts (read the state, open examples). Documents never reach it.

@@ -146,8 +146,62 @@ Same machine and browser, from a fresh clone of 0.1.0 (f447c11), `node tests/per
   185.4 ms.
 
 Mermaid at size, measured in the review on 0.1.1 in Chrome (`app.parseMermaid`, the call the drawer
-makes after each pause in typing): 63 ms for 300 generated nodes and links, 159 ms for 1,000, 543 ms for
+made after each pause in typing): 63 ms for 300 generated nodes and links, 159 ms for 1,000, 543 ms for
 2,999; with the nodes in 10 subgraphs, 663 ms for 1,000 and 4,740 ms for 2,999. See `docs/MERMAID.md`.
+
+## The Mermaid drawer on a large chart (wave 3, 0.1.2)
+
+Since 0.1.2 the drawer's check runs in a Web Worker (`src/workers/mermaid.worker.ts`). How responsive the
+page stays is measured by `tests/perf/mermaid-drawer.mjs`:
+
+```sh
+npm run build
+node tests/perf/mermaid-drawer.mjs --runs 3 --label after                          # this build
+node tests/perf/mermaid-drawer.mjs --runs 3 --label before --dist <0.1.1 dist>     # an older build
+```
+
+It serves a built folder on 127.0.0.1:47244 and drives the installed Chrome. In each run, in a fresh
+context: open the drawer and paste a generated flowchart (`tests/perf/mermaid-gen.mjs`: a binary tree of
+2,997 boxes in 10 subgraphs that its links cross, 120,621 characters of source; the paste sets the text
+box and sends the input event a paste sends), wait for the drawer's result; type three more lines key by key, 60 ms
+apart with a 400 ms pause after each line, and wait for the result for 3,000 nodes; click Insert and wait
+until the nodes are in the drawing, then 2.5 s more. In the page a PerformanceObserver records long tasks
+(Long Tasks API, 50 ms or more), a requestAnimationFrame loop records frame gaps over 20 ms, and the
+Event Timing API records key and input events of 16 ms or more. Results: medians of 3 runs, Chrome 159
+headless, the machine shared with other agents' builds (2026-12-26).
+
+| Phase | Longest main-thread task | Total blocking time | Longest frame gap | Longest input delay | Longest event | Wall time |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| paste, 0.1.1 | 7,086 ms | 7,036 ms | 7,080 ms | 1.3 ms | 32 ms | 7.4 s to the result |
+| paste, 0.1.2 | 51 ms | 1 ms | 50 ms | 1.4 ms | 16 ms | 9.0 s to the result |
+| typing, 0.1.1 | 11,804 ms | 34,500 ms | 11,809 ms | 11,106 ms | 11,120 ms | 27.1 s to type, then 11.6 s to the result |
+| typing, 0.1.2 | none of 50 ms | 0 ms | none over 20 ms | 5.7 ms | 24 ms | 6.5 s to type, then 13.0 s to the result |
+| Insert, 0.1.1 | 10,820 ms | 10,770 ms | 10,853 ms | 2.1 ms | 10,872 ms | 10.9 s |
+| Insert, 0.1.2 | none of 50 ms (53 ms in 1 of 3 runs) | 0 ms | 72 ms | 2.0 ms | 88 ms | 0.1 s |
+
+In 0.1.1 each check was one task as long as the import, every key pressed during a check waited for it
+(11.1 s of input delay), and Insert ran the import again. In 0.1.2 the page never waits for the check; the
+check itself takes about as long in the worker (the worker's own time for the last check: 11.0, 13.2 and
+13.3 s; 0.1.1's last key to result: 14.0, 11.6 and 11.4 s), the drawer cancelled two stale checks per run
+and Insert reused the last one. Inserting 3,010 nodes and 2,999 connectors still happens on the page
+(about 0.1 s). The raw numbers are in `tests/perf/results/mermaid-drawer-before.json` and
+`mermaid-drawer-after.json`. The same chart measured 4.4 to 6.8 s per check earlier the same day: the
+absolute times move with the load of the machine, the difference between the builds does not.
+
+The page now carries the worker's code. `node tests/perf/startup.mjs --runs 15 <0.1.1 dist> dist` loads an
+empty drawing from each build in turns (15 loads each after one uncounted load; ready time from
+navigation start, heap after a forced collection):
+
+| Build | Page scripts | Ready (median, range) | DOMContentLoaded (median) | JS heap after GC |
+| --- | ---: | ---: | ---: | ---: |
+| 0.1.1 | 584,734 bytes | 128.2 ms (113.9 to 164.7) | 100.2 ms | 3.13 MB |
+| 0.1.2 | 804,623 bytes | 135.5 ms (122.1 to 193.8) | 105.1 ms | 3.15 MB |
+
+The worker starts when the drawer is first used, not at start-up (the DevTools protocol lists no worker
+before the first check). Its heap after it checked 2,997 nodes in 10 subgraphs, read through the protocol
+(`Runtime.getHeapUsage` in the worker after `HeapProfiler.collectGarbage`): 1.73 MB used, a total heap of
+5.77 MB that shrank to 2.10 MB 3 s later. It is kept for the next check rather than started again
+(measured once, with a scratch script, in wave 3).
 
 ## Not measured
 

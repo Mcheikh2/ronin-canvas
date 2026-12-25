@@ -9,6 +9,7 @@ import sansSemibold from "../assets/fonts/ibm-plex-sans-condensed-latin-600-norm
 import monoRegular from "../assets/fonts/ibm-plex-mono-latin-400-normal.woff2?inline";
 import monoItalic from "../assets/fonts/ibm-plex-mono-latin-400-italic.woff2?inline";
 import monoMedium from "../assets/fonts/ibm-plex-mono-latin-500-normal.woff2?inline";
+import type { FontFaceData } from "../core/mermaid/protocol.ts";
 
 export interface BundledFont {
   family: "IBM Plex Sans Condensed" | "IBM Plex Mono";
@@ -36,18 +37,27 @@ function dataUrlBytes(url: string): ArrayBuffer {
 }
 
 let loading: Promise<void> | null = null;
+/** The faces that loaded in the page, with their bytes: the Mermaid worker measures with exactly these. */
+let loadedFaces: FontFaceData[] = [];
 
 /** Registers and loads every bundled face once. Resolves even if a face fails (the fallback stack is used). */
 export function loadFonts(): Promise<void> {
   if (loading) return loading;
   loading = (async () => {
-    const faces = BUNDLED_FONTS.map((f) => new FontFace(f.family, dataUrlBytes(f.dataUrl), { weight: f.weight, style: f.style }));
+    const bytes = BUNDLED_FONTS.map((f) => dataUrlBytes(f.dataUrl));
+    const faces = BUNDLED_FONTS.map((f, i) => new FontFace(f.family, bytes[i]!, { weight: f.weight, style: f.style }));
     for (const face of faces) document.fonts.add(face);
     const results = await Promise.allSettled(faces.map((f) => f.load()));
+    loadedFaces = BUNDLED_FONTS.flatMap((f, i) => (results[i]!.status === "fulfilled" ? [{ family: f.family, weight: f.weight, style: f.style, data: bytes[i]! }] : []));
     const failed = results.filter((r) => r.status === "rejected").length;
     if (failed) console.warn(`ronin-canvas: ${failed} bundled font face(s) failed to load; using fallback fonts`);
   })();
   return loading;
+}
+
+/** The bundled faces the page loaded, for the Mermaid worker (postMessage copies the bytes). */
+export function loadedFontFaces(): FontFaceData[] {
+  return loadedFaces;
 }
 
 /** @font-face rules with embedded data, for self-contained SVG exports. */

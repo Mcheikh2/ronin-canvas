@@ -65,7 +65,7 @@ npm run build                     # type check, dist/ (site) and dist-single/ron
 npm run preview                   # http://127.0.0.1:47241
 ```
 
-`dist-single/ronin-canvas.html` is the whole app in one file (about 580 KB, fonts included): open it
+`dist-single/ronin-canvas.html` is the whole app in one file (about 800 KB, fonts included): open it
 from disk, no server needed. The release folder (`builds/ronin-canvas/` in the RONIN Labs workspace)
 holds that file, the `site/` folder for any static web server, the licences and checksums.
 
@@ -106,6 +106,8 @@ There is no configuration file and there are no environment variables for the ap
 - Tested in Google Chrome 159 on Windows 11 (x64). Other Chromium browsers (Edge) should behave the
   same but were not tested; Firefox and Safari were not tested.
 - WebGL2 is optional; without it the overview is drawn with Canvas 2D.
+- The Mermaid drawer checks charts in a Web Worker, which needs `OffscreenCanvas` and fonts in workers;
+  without them the check runs on the page, as before 0.1.2.
 - Memory: the 10,100-node stress drawing uses about 13 MB of JavaScript heap after garbage collection;
   the 50,529-node one 64 to 99 MB in the benchmark, measured without forcing a collection (see
   docs/PERFORMANCE.md).
@@ -120,7 +122,10 @@ There is no configuration file and there are no environment variables for the ap
   keyboard.
 - Mermaid: flowcharts and sequence diagrams only; styling, clicks and activation bars are skipped.
   Large charts whose subgraphs links cross may be laid out flat, with overlapping frames (the import
-  says so).
+  says so). A check of a large chart takes seconds (in a worker: the page keeps responding), and a chart
+  deeper than a worker's stack (a plain chain of about 1,000 nodes or more) is laid out on the page,
+  which does not respond while it works.
+- The arrows and Delete act on the selection even while a toolbar or panel button has the focus.
 - Links in notes are drawn but not opened.
 - Autosave keeps one drawing (plus the previous one) per browser profile; use files for more.
 - Two tabs: the second one does not autosave (it says so).
@@ -134,6 +139,8 @@ npm run test:e2e         # end to end in your Chrome (CHROME_PATH); run npm run 
 npm run test:all         # build + unit + e2e, full log in tests/last-run.txt
 npm run bench            # renderer benchmark (tests/perf/results/)
 node tests/perf/app-metrics.mjs   # startup, memory, autosave, import timings
+node tests/perf/mermaid-drawer.mjs  # how responsive the page stays while the Mermaid drawer works
+node tests/perf/startup.mjs dist <other build>   # start-up of two builds, in turns
 ```
 
 The last full run is in [tests/last-run.txt](tests/last-run.txt).

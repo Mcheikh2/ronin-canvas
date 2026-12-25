@@ -103,3 +103,92 @@ text, 3:1 for the selection and rules).
 
 **Decided:** end-to-end tests and benchmarks use playwright-core with the Google Chrome already installed
 (`CHROME_PATH`); no browser is downloaded. Servers bind to 127.0.0.1 only.
+
+## D13. The Mermaid drawer checks in a Web Worker (wave 3, 0.1.2)
+
+**Decided:** the drawer's check runs the whole import (parse, text measurement, dagre layout) in a
+dedicated worker (`src/workers/mermaid.worker.ts`), driven by `MermaidJobs` (`src/ui/mermaid-jobs.ts`).
+The latest source wins: a check for another source terminates the busy worker and starts a new one,
+because a running dagre layout cannot be interrupted; a check for the same source joins the running one;
+the last outcome is kept and Insert reuses it.
+**Why:** in 0.1.1 the check was one main-thread task as long as the import (4.7 s for 2,999 nodes in 10
+subgraphs in the review, 5.9 to 14.3 s on a busy machine in wave 3), during which keys and clicks
+waited, and Insert ran it again. A parse-only check on the page would still have needed the layout at
+Insert, and the layout is the slow part.
+**Rejected:** cancelling cooperatively inside dagre (it has no hook for that); keeping the check on the
+page in slices (dagre's layout is one call); laying out again at Insert (doubles the cost for nothing).
+
+## D14. The worker is bundled into the page and allowed by `worker-src blob:`
+
+**Decided:** the worker is imported with Vite's `?worker&inline`: its code is a string in the page's
+script, turned into a `blob:` URL when the drawer first needs it. The policy of both builds says
+`worker-src blob:` instead of `'none'`.
+**Why:** the single-file build must work from `file://`, where a worker cannot be loaded from a separate
+file; one way for both builds keeps them alike. A `blob:` worker inherits the page's policy, so
+`connect-src 'none'` holds inside it (e2e "holds a worker started from a blob: URL to the page's
+connect-src 'none'"), and the page's `script-src` still allows no `blob:` scripts. Vite's fallback to a
+`data:` URL is not allowed by the policy and is not needed in Chrome.
+**Cost:** the code both sides need (dagre, marked, Prism and the parsers) is in the page's script twice,
+once for the page and once inside the worker's string: 584,734 bytes of scripts became 804,623 and the
+single file grew from 596,292 to 816,232 bytes. Measured start-up cost: 7 ms at the median of 15 loads
+(128.2 to 135.5 ms); heap after start-up unchanged (3.13 to 3.15 MB). Accepted; a separate worker file for
+the site build only would save the bytes there but split the builds' behaviour and policy.
+
+## D15. The worker measures text with the page's own font files
+
+**Decided:** after `loadFonts()` the page keeps the bytes of the fonts it loaded (`loadedFontFaces()`)
+and sends them to the worker once; the worker registers them as `FontFace`s and measures with an
+`OffscreenCanvas`, through the same `createMeasurer()` as the page.
+**Why:** node sizes, and so the whole layout, depend on text widths; with other fonts the worker's
+layout would differ from the page's. An e2e test compares both layouts, as JSON, for five charts.
+Where `OffscreenCanvas`, `FontFace` or the worker's `fonts` is missing, the jobs fall back to the page.
+
+## D16. A chart too deep for a worker's stack is laid out on the page
+
+**Decided:** when dagre overflows the worker's stack, even where `layoutFlowchart` would recover by
+laying the chart out flat, the worker answers "deep" and the page runs that one job itself; later jobs
+use the worker again.
+**Why:** a worker's stack is smaller than the page's: in Chrome 159 a plain chain overflowed in the worker
+from about 1,000 nodes and on the page from about 2,100. Without the hand-back such charts would be laid
+out flat (worse) or fail where 0.1.1 succeeded. Their check blocks the page as in 0.1.1; a layout that
+needs no recursion this deep would be a change to dagre, not done.
+
+## D17. The worker stays alive between checks
+
+**Decided:** the worker is started on the first check and kept until a newer source replaces a busy one
+or the page closes; Mermaid text pasted on the canvas and dropped `.mmd` files get a worker of their own,
+stopped when their import is done.
+**Why:** measured after a 3,000-node check: 1.73 MB of heap used, 2.10 MB of total heap 3 s later. Starting
+a worker means turning the code string into a `blob:` URL, compiling it and loading the fonts again; not
+worth saving 2 MB. No idle timeout.
+
+## D18. Opening the built-in Mermaid examples stays on the page
+
+**Decided:** opening the bundled Mermaid example (the sequence diagram) imports on the main thread
+(`importOnMainThread`), into the new drawing, with no undo step.
+**Why:** it is small (7 ms on the page), and opening an example should not depend on a worker starting.
+
+## D19. A damaged autosave is copied aside, not kept in place
+
+**Decided:** when `current` cannot be opened at start-up (and was not written by a newer version), it is
+copied to a third record, `damaged`, before anything else happens; only the latest damaged record is kept.
+**Why:** opening the previous drawing in its place, or the first edit, schedules an autosave of
+`current`; the damaged record was lost that way (wave-2 review). Suspending the autosave, as for a newer
+version, would stop saving the drawing the user goes on with. A record that is not even a stored drawing
+(no text at all) is still treated as no autosave; the app never writes one.
+
+## D20. Arrows and Delete stay global shortcuts
+
+**Decided:** not changed in wave 3: the arrows and Delete act on the canvas selection even while a toolbar
+or panel button has the focus (Enter and Space are left to the button since 0.1.1).
+**Why:** after a click on a tool or an inspector button the focus stays on that button, and nudging or
+deleting the selection right after is the common case; taking those keys away from the canvas would
+change how the app is used. That is a product decision for the owner, recorded as an open low issue.
+
+## D21. Test scratch is removed at the end of a run
+
+**Decided:** the end-to-end run, the screenshot script and `tests/perf/app-metrics.mjs` delete
+`tests/e2e/.downloads/` when they finish (`removeDownloads()` in the harness); the folder exists only while
+a run needs it.
+**Why:** the folder was an uncited leftover of every run (wave-2 summary). The files in it are made by the
+tests themselves and checked in the same run.

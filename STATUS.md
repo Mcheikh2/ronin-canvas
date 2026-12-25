@@ -1,12 +1,19 @@
 # Ronin Canvas — status
 
-Updated 2026-12-25. Version 0.1.1. Status: **usable**, in Google Chrome on Windows (the only browser
+Updated 2026-12-26. Version 0.1.2. Status: **usable**, in Google Chrome on Windows (the only browser
 and system it was tested on).
 
 Reviewed 2026-12-25 by an independent verify agent (wave 2): **verified with issues**. The 0.1.0 build,
 tests and measurements were reproduced from a fresh clone; five defects found in the review were fixed
-in 0.1.1, each with a test that fails on 0.1.0; one medium and five low issues remain. Details, commands
-and results in `VERIFICATION.md`.
+in 0.1.1, each with a test that fails on 0.1.0; one medium and five low issues remained.
+
+Wave 3 (2026-12-26, 0.1.2): the medium issue is fixed (the Mermaid drawer checks charts in a Web Worker;
+the page's longest task while pasting, typing and inserting 3,000 nodes fell from 7 to 12 seconds to at
+most 53 ms), and so are four of the five low issues; the fifth (global arrows and Delete) is kept by decision.
+Two defects found on the way were fixed too: the test harness took Vite's "port in use" error for a
+started server, and a test run whose name pattern matched no test never ended (the builder's note, not
+tried in wave 2). Each fix has a test that fails on 0.1.1 and passes on 0.1.2. Details, commands and results in `VERIFICATION.md`,
+"Wave 3 improvements".
 
 Everything the brief asks for is built and exercised by a test, a script or a capture: diagrams with
 nodes, frames, groups and layers; connectors routed around nodes; markdown notes, code blocks and images
@@ -29,16 +36,17 @@ custom node registry with an example plugin; and a renderer measured at 1,016, 1
 | Markdown notes, sanitised by construction (HTML shown as text, unsafe links dropped, images never loaded) | unit `text.test.ts`; e2e "never fetches ..."; screenshot 02 |
 | Code blocks highlighted by Prism (18 languages), line numbers | unit; screenshot 02 |
 | Images: PNG, JPEG, GIF or WebP picked, pasted or dropped; drawn, embedded in the file and the SVG; broken files refused | e2e "places a picked PNG ...", "copies and pastes ..." (PNGs only) |
-| Autosave to IndexedDB, reload, Previous drawing, save and open `.rcanvas.json`, damaged files refused; Previous refuses an unreadable stored drawing and changes nothing; an autosave written by a newer version is kept and the tab stops autosaving (both fixed in 0.1.1) | e2e "persistence"; unit `schema.test.ts` (random damage, `NewerVersionError`) |
+| Autosave to IndexedDB, reload, Previous drawing, save and open `.rcanvas.json`, damaged files refused; Previous refuses an unreadable stored drawing and changes nothing; an autosave written by a newer version is kept and the tab stops autosaving (both fixed in 0.1.1); an unreadable autosave is copied to a `damaged` record before anything is saved over it (fixed in 0.1.2) | e2e "persistence"; unit `schema.test.ts` (random damage, `NewerVersionError`); screenshot wave3-damaged-autosave-kept |
 | Two tabs: the second does not autosave and says so; once the first is closed, the second autosaves after a reload | e2e "a second tab ..." |
 | Clipboard copy and paste (validated like files); text copied elsewhere later wins over the page's own copy | e2e "copies and pastes through clipboard events ..." |
 | Dropped files: drawing files, Mermaid files, images | e2e (same test) |
 | Mermaid import: flowcharts (TD, TB, LR, RL, BT; shapes; link styles; labels; subgraphs) and sequence diagrams; dagre layout; errors with line and column; each line read in linear time (fixed in 0.1.1) | unit `mermaid.test.ts` (with timing tests); e2e "Mermaid import"; screenshots 04, 07 |
-| Export: SVG (fonts embedded or not, title block or not, background or transparent, selection only), PNG at a chosen scale with size limits, JSON | e2e "export", "export options"; screenshot 06 |
+| The Mermaid drawer checks in a Web Worker (0.1.2): no main-thread task of 200 ms or more while 1,500 nodes are checked and inserted (e2e), none over 53 ms with 3,000 (probe); a newer source stops an older check; Insert reuses the check; the worker's layout equals the page's; a chart too deep for the worker's stack is laid out on the page; the single file runs the worker under its CSP | unit `mermaid-jobs.test.ts`; e2e "checks a large chart in the worker ...", "lays out in the worker exactly as on the main thread ...", "hands a chart ... back to the page", "opens from disk ..."; `tests/perf/mermaid-drawer.mjs`; screenshot wave3-mermaid-checking-in-worker |
+| Export: SVG (fonts embedded or not, title block or not, background or transparent, selection only), PNG at a chosen scale with size limits, JSON; a failure of the browser's is reported and the dialog stays open (0.1.2); JSON of a 29,850-node selection in well under a second (0.1.2) | e2e "export", "export options"; screenshots 06, wave3-export-failed |
 | Custom node registry and the example plugin `example.service-status` (fixture data, labelled as such) | unit `plugin.test.ts`; e2e "feeds the service-status node ..."; screenshot 08 |
 | Large drawings: rbush culling, level of detail, pan by shifting, dirty regions, WebGL2 overview | `npm run bench` (docs/PERFORMANCE.md); screenshots 03, 03b |
 | Accessibility: named controls, keyboard navigation of nodes, Enter and Space press a focused button (fixed in 0.1.1), focus ring, contrast | e2e "accessibility", "edits a label in place ...", "presses a focused button with Enter ..."; unit `contrast.test.ts`; screenshots 09, review-enter-on-export-button |
-| No network: CSP `connect-src 'none'`; nothing in notes, labels or imports is fetched | e2e canary server on 127.0.0.1:47249 |
+| No network: CSP `connect-src 'none'`; nothing in notes, labels or imports is fetched; a worker started from a `blob:` URL cannot fetch either | e2e canary server on 127.0.0.1:47249 |
 | Single-file build runs from disk with its CSP | e2e "single-file build" |
 
 ## Written but not exercised
@@ -53,6 +61,9 @@ custom node registry with an example plugin; and a renderer measured at 1,016, 1
 - The GitHub Actions workflow (`.github/workflows/ci.yml`) has never run.
 - Images whose header declares a very large size: `createImageBitmap` decodes them in full; what Chrome
   does with one was not tried.
+- The Mermaid jobs' fallbacks to the page (no worker support, a worker that cannot start or fails, no
+  `OffscreenCanvas` or fonts in the worker) are unit-tested with a fake worker; no browser without worker
+  support was tried.
 
 ## Known limitations
 
@@ -64,10 +75,24 @@ custom node registry with an example plugin; and a renderer measured at 1,016, 1
   that overlap other boxes (the import says so).
 - Autosave keeps one drawing and the previous one per browser profile.
 - PNG export is limited by the browser to 16,384 pixels a side and 268 million pixels.
-- The Mermaid drawer runs the whole import, layout included, on the main thread after every pause in
-  typing: 4.7 s per check in Chrome for 2,999 nodes in 10 subgraphs (`docs/MERMAID.md`).
+- A Mermaid check of a large chart takes seconds (in the worker since 0.1.2, so the page responds), and a
+  chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more) is laid out on the
+  page, which does not respond while it works (`docs/MERMAID.md`).
+- The page carries the worker's code: 219,889 bytes more script (804,623 instead of 584,734), 7 ms more
+  start-up at the median of 15 loads.
 - The arrows and Delete act on the selection while a toolbar or panel button has the focus; only Enter
-  and Space are left to the button.
+  and Space are left to the button (kept by decision, `docs/DECISIONS.md` D20).
+
+## Run on 2026-12-26 (wave 3, 0.1.2)
+
+- `npm run test:all`: build ok, 141 unit tests passed, 34 end-to-end tests passed, 0 failed
+  (`tests/last-run.txt`).
+- `node tests/perf/mermaid-drawer.mjs` on the 0.1.1 and 0.1.2 builds (3 runs each) and
+  `node tests/perf/startup.mjs --runs 15` on both: numbers and method in `docs/PERFORMANCE.md`.
+- The new test of each fix, run against 0.1.1 from a fresh clone of def014b, failed (`VERIFICATION.md`).
+- `node scripts/screenshots.mjs 04 wave3`: screenshot 04 and three new captures, checked by eye.
+- Release: `builds/ronin-canvas/` rebuilt from the final commit as 0.1.2; its `BUILD.txt` names the
+  commit, the commands and the checksums.
 
 ## Run on 2026-12-25
 

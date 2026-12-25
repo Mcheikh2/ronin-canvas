@@ -85,12 +85,25 @@ style is used), `click`, `href` and `callback` (no links or scripts are imported
 **Limits:** 200,000 characters of source, 3,000 nodes, 6,000 links. Beyond them the import is refused
 with the line where the limit was reached.
 
-**Time:** the drawer checks the source 250 ms after each pause in typing by running the whole import,
-layout included, on the page's main thread, and Insert runs it again. Measured in Chrome 159 in the
-review (wave 2) with generated charts: 63 ms for 300 nodes and links, 159 ms for 1,000, 543 ms for
+**Time:** the drawer checks the source 250 ms after each pause in typing. Since 0.1.2 the check (the
+whole import, dagre layout included) runs in a Web Worker, so the page keeps responding while it
+works; a newer source stops the check of an older one, and Insert takes the check's result for the
+same source instead of importing again. Measured in Chrome 159 in the review (wave 2) on the page's
+main thread, with generated charts: 63 ms for 300 nodes and links, 159 ms for 1,000, 543 ms for
 2,999; with the nodes in 10 subgraphs that the links cross, 663 ms for 1,000 nodes and 4.7 s for
-2,999, during which the page does not respond. Near the node limit, paste the source or load it as a
-file rather than typing it in the drawer.
+2,999. A check takes about as long in the worker as it did on the page (in wave 3, on a machine busy
+with other builds: 11.0 to 13.3 s for 3,000 nodes in 10 subgraphs in the worker, 11.4 to 14.0 s on the
+page in 0.1.1), but while that chart was pasted, typed into and inserted no main-thread task took
+longer than 53 ms, where 0.1.1 had single tasks of 5.9 to 14.3 s (`tests/perf/mermaid-drawer.mjs`,
+`docs/PERFORMANCE.md`). While a check takes longer than 150 ms the status line reads "Checking the
+diagram…".
+
+**Deep charts:** dagre recurses along the longest path of a chart, and a worker has less stack than the
+page: in Chrome 159 a plain chain overflowed it from about 1,000 nodes (the page's from about 2,100).
+When that happens, even inside a layout that would recover by laying the chart out flat, the worker
+hands the chart back and the page runs that one check itself, as 0.1.1 did, blocking while it works;
+later checks use the worker again. Opening the built-in Mermaid examples also runs on the page (they
+are small).
 
 ## Sequence diagrams
 

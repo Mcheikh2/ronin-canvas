@@ -8,11 +8,22 @@ export const MAX_SOURCE_CHARS = 200_000;
 export class MermaidError extends Error {
   readonly line: number;
   readonly column: number;
+  /** The message without its position, so the error can be sent from the worker and built again. */
+  readonly reason: string;
   constructor(line: number, column: number, message: string) {
     super(`line ${line}, column ${column}: ${message}`);
     this.line = line;
     this.column = column;
+    this.reason = message;
   }
+}
+
+/**
+ * True for the error a JavaScript engine throws when the call stack runs out (dagre recurses along the
+ * chart's longest path; a worker's stack is smaller than the page's).
+ */
+export function isStackOverflow(err: unknown): boolean {
+  return err instanceof RangeError && /call stack|too much recursion/i.test(err.message);
 }
 
 export interface MermaidWarning {

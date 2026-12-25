@@ -25,7 +25,10 @@ flowchart LR
   subgraph ui["src/ui — DOM"]
     app[App] --> interact[pointer + keyboard]
     app --> panels[layers, inspector, minimap,<br/>mermaid drawer, title block]
+    app --> jobs[MermaidJobs<br/>latest source wins]
   end
+  jobs -- source, page fonts --> worker[src/workers<br/>Mermaid check off the main thread]
+  worker --> mermaid
   store -- change sets --> scene
   routing --> scene
   registry --> nodetypes
@@ -40,7 +43,8 @@ flowchart LR
 | --- | --- | --- |
 | `src/core/` | The document model, commands, file format, router, text layout, Mermaid import, the node type registry. No DOM; runs in Node for the unit tests. | `@dagrejs/dagre`, `marked` (lexer only), `prismjs` |
 | `src/render/` | Everything that draws: the scene (indexes and caches), the per-type painters, connectors, grid, the screen renderer. | `core`, `rbush` |
-| `src/ui/` | The app shell: tools, pointer and keyboard handling, panels, dialogs, the live region. | `core`, `render` |
+| `src/ui/` | The app shell: tools, pointer and keyboard handling, panels, dialogs, the live region; `mermaid-jobs.ts` runs the drawer's checks in the worker. | `core`, `render` |
+| `src/workers/` | The Mermaid worker: the whole import (parse, measure, dagre layout) for the drawer, off the page's main thread. Bundled into the page and started from a `blob:` URL. | `core`, `render/measurer` |
 | `src/persist/`, `src/export/` | IndexedDB autosave, file open and save, SVG and PNG export. | `core`, `render` |
 | `src/plugins.ts`, `examples/plugins/` | The list of compiled-in plugin node types, and the example plugin. | `render/node-types` |
 | `src/bench/`, `bench.html` | The rendering benchmark page (Canvas 2D against a WebGL2 test renderer). | `render` |
@@ -155,6 +159,19 @@ their messages and notes, one row per message, blocks as frames. Unsupported sta
 warnings with their line number; syntax errors stop the import with a line and column, and nothing is
 inserted.
 
+Since 0.1.2 the drawer does not import on the page. `src/ui/mermaid-jobs.ts` (`MermaidJobs`) sends the
+source to `src/workers/mermaid.worker.ts`, which runs the same `importMermaid` and posts the result back
+(`src/core/mermaid/protocol.ts` defines the messages). The worker measures text with an
+`OffscreenCanvas` and the very font files the page loaded (sent to it once, as bytes), so its layout is
+the page's to the last unit (e2e "lays out in the worker exactly as on the main thread ..."). The latest
+source wins: a check for another source stops the busy worker (a running dagre layout cannot be
+interrupted) and starts a new one; a check for the same source joins the running one; the last outcome
+is kept, so Insert reuses it. When a layout overflows the worker's stack (dagre recurses along the
+longest path; a worker's stack is smaller than the page's) the worker answers "deep" and that one job
+runs on the page. If the worker cannot start or fails, the jobs fall back to the page for good, with a
+console warning. Vite bundles the worker into the page's script (`?worker&inline`), so the single-file
+build has it too; the Content Security Policy allows `worker-src blob:` for it.
+
 ## Plugins (custom node types)
 
 A node type is a `NodeTypeDefinition` (`src/render/node-types.ts`): a name, a default size, a data
@@ -169,7 +186,8 @@ file, update the node's data as one undoable step, show a message) and no DOM or
 - **Autosave**: 800 ms after the last change (and when the page is hidden) the drawing is written to
   IndexedDB as `current`. Before New, Open or an example replaces the drawing, `current` is kept as
   `previous` (the **Previous** button reopens it). At start-up a damaged `current` falls back to
-  `previous` with a notice. A Web Lock makes a second tab read-only for autosave. Previous parses the
+  `previous` with a notice, after it has been copied to a third record, `damaged`, so the next autosave
+  cannot destroy it (0.1.2). A Web Lock makes a second tab read-only for autosave. Previous parses the
   stored drawing before it swaps the two records, so an unreadable one never becomes `current`. A
   `current` written by a newer format version (`NewerVersionError` from the validator) is not damaged:
   the tab keeps it, stops autosaving (`Autosave.suspend()`) and says so.

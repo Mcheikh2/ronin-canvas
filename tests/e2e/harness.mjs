@@ -4,7 +4,7 @@
 // notes, labels and imports; the canary must stay silent, which shows the page never fetched them.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ export const PORT = 47241;
 export const CANARY_PORT = 47249;
 export const BASE = `http://127.0.0.1:${PORT}/`;
 export const CANARY = `http://127.0.0.1:${CANARY_PORT}`;
+/** Files the tests download or write for the page to open; made by launch(), removed by removeDownloads(). */
 export const downloads = join(root, "tests", "e2e", ".downloads");
 
 export function requireChrome() {
@@ -26,12 +27,16 @@ export function requireChrome() {
 export async function startPreview() {
   if (!existsSync(join(root, "dist", "index.html"))) throw new Error("dist/ is missing: run npm run build first");
   const server = spawn(process.execPath, [join(root, "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
-  let log = "";
+  let raw = "";
+  // Vite colours its output; the messages below carry it without the colour codes.
+  const log = () => raw.replace(/\x1b\[[0-9;]*m/g, "");
   await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`vite preview did not start:\n${log}`)), 20000);
+    const t = setTimeout(() => reject(new Error(`vite preview did not start:\n${log()}`)), 20000);
     const onData = (d) => {
-      log += String(d);
-      if (log.includes(String(PORT))) {
+      raw += String(d);
+      // Ready means the "Local: http://127.0.0.1:47241/" line. Vite's error for a port in use names the port
+      // too, and before 0.1.2 that error was taken for a server that had started.
+      if (/Local:\s+http:\/\/127\.0\.0\.1:(\d+)\//.exec(log())?.[1] === String(PORT)) {
         clearTimeout(t);
         resolve();
       }
@@ -40,7 +45,7 @@ export async function startPreview() {
     server.stderr.on("data", onData);
     server.on("exit", (code) => {
       clearTimeout(t);
-      reject(new Error(`vite preview exited with ${code}:\n${log}`));
+      reject(new Error(`vite preview exited with ${code}:\n${log()}`));
     });
   });
   return { stop: () => server.kill() };
@@ -63,6 +68,11 @@ export async function startCanary() {
 export async function launch() {
   mkdirSync(downloads, { recursive: true });
   return chromium.launch({ executablePath: requireChrome(), headless: true });
+}
+
+/** Removes the downloads folder at the end of a run, so no scratch stays behind (wave 3). */
+export function removeDownloads() {
+  rmSync(downloads, { recursive: true, force: true });
 }
 
 /**

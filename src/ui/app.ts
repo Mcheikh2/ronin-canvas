@@ -12,6 +12,7 @@ import {
   duplicate,
   expandGroups,
   extractFragment,
+  fragmentDocument,
   groupNodes,
   insertFragment,
   moveNodes,
@@ -36,6 +37,7 @@ import type { Asset, Bounds, CanvasNode, DocMeta, Fragment, Id, Point, Rect, Rou
 import { ExportError, exportPng, exportSvg, pngLimitProblem, pngScaleProblem, pngSize, type ExportBackground } from "../export/export.ts";
 import { Autosave, type AutosaveState } from "../persist/autosave.ts";
 import type { DrawEnv } from "../render/draw-env.ts";
+import { loadedFontFaces } from "../render/fonts.ts";
 import { drawRuler, scaleLabel } from "../render/grid.ts";
 import type { NodeTypeDefinition, PluginHost } from "../render/node-types.ts";
 import { Renderer, type FrameStats } from "../render/renderer.ts";
@@ -46,6 +48,7 @@ import type { Example } from "../examples.ts";
 import { buildShell, type Shell } from "./chrome.ts";
 import { download, pickFile, slugify } from "./dom.ts";
 import { Controller, GRID_SNAP, TOOL_TYPES } from "./interact.ts";
+import { CancelledError, MermaidJobs, type WorkerLike } from "./mermaid-jobs.ts";
 import { Minimap } from "./minimap.ts";
 import { renderInspector, renderLayers } from "./panels.ts";
 import { Selection } from "./selection.ts";
@@ -82,6 +85,8 @@ export interface AppOptions {
   /** Use IndexedDB autosave (off in the benchmark page). */
   autosave: boolean;
   examples: readonly Example[];
+  /** Starts a Mermaid worker (src/ui/start-mermaid-worker.ts); without one, imports run on the main thread. */
+  mermaidWorker?: (() => WorkerLike) | null;
 }
 
 export class App {
@@ -97,6 +102,8 @@ export class App {
   readonly autosave = new Autosave();
   readonly editor: TextEditor;
   readonly options: AppOptions;
+  /** The Mermaid drawer's imports: its check after each pause in typing, and Insert, which reuses it. */
+  readonly mermaidJobs: MermaidJobs;
   tool: ToolId = "select";
   activeLayer: Id;
   defaultRoute: RouteKind = "orthogonal";
@@ -113,6 +120,7 @@ export class App {
     this.options = options;
     this.types = options.types;
     this.m = options.measurer;
+    this.mermaidJobs = this.newMermaidJobs();
     this.store = new DocStore(createEmptyDocument());
     this.activeLayer = this.store.layers[0]!.id;
     this.scene = new Scene(this.store, this.types);
@@ -167,6 +175,9 @@ export class App {
         // A drawing written by a newer build is not damaged: this tab must never autosave over it.
         const newer = err instanceof NewerVersionError ? err : null;
         if (newer) this.autosave.suspend();
+        // A damaged record is copied aside before anything is loaded, since loading the previous drawing (or
+        // the first edit) schedules an autosave over `current`. Before 0.1.2 it was lost that way.
+        const kept = newer ? false : await this.autosave.keepDamaged().catch(() => false);
         const prev = await this.autosave.read("previous").catch(() => null);
         let restored = false;
         if (prev) {
@@ -180,7 +191,7 @@ export class App {
         if (newer) {
           this.notice(`The drawing autosaved in this browser was written by a newer Ronin Canvas (format version ${newer.version}), which this build cannot read. It is kept as it is: this tab does not autosave. ${restored ? "The previous autosave is shown instead. " : ""}Save your work here to a file.`, "error");
         } else {
-          this.notice(`The autosaved drawing could not be read (${(err as Error).message}). ${restored ? "The previous autosave was opened instead." : "A new drawing was started."}`, "error");
+          this.notice(`The autosaved drawing could not be read (${(err as Error).message}). ${restored ? "The previous autosave was opened instead." : "A new drawing was started."}${kept ? ' The unreadable record is kept in this browser\'s storage as "damaged" until another one replaces it.' : ""}`, "error");
         }
       }
     }
@@ -896,7 +907,7 @@ export class App {
       } else {
         if (text && /^(flowchart|graph|sequenceDiagram)\b/.test(text)) {
           e.preventDefault();
-          this.insertMermaid(text);
+          void this.insertMermaid(text);
           return;
         }
         if (text) {
@@ -1082,7 +1093,8 @@ export class App {
       const doc = createEmptyDocument();
       this.store.replaceAll({ ...doc, meta: { ...doc.meta, title: ex.label } });
       this.activeLayer = this.store.layers[0]!.id;
-      this.insertMermaid(data.text, { record: false });
+      // A bundled example of a few participants: imported on the main thread, at once (7 ms measured).
+      this.importOnMainThread(data.text, { record: false });
       this.selection.clear();
     }
     this.fitToContent();
@@ -1138,20 +1150,54 @@ export class App {
 
   // ---- mermaid --------------------------------------------------------------------------------------
 
+  /** Imports on the main thread (the benchmark, tests and the fallback where no worker can run). */
   parseMermaid(source: string): MermaidImport {
     return importMermaid(source, this.m);
   }
 
-  /** Imports Mermaid source next to the drawing; returns false (with a message) when it does not parse. */
-  insertMermaid(source: string, opts: { record?: boolean } = {}): boolean {
+  /** A set of Mermaid jobs with a worker of its own (see src/ui/mermaid-jobs.ts). */
+  newMermaidJobs(): MermaidJobs {
+    return new MermaidJobs({ createWorker: this.options.mermaidWorker ?? null, fonts: loadedFontFaces, mainThread: (s) => this.parseMermaid(s) });
+  }
+
+  /** The notice for an import that failed. */
+  mermaidFailed(err: unknown): void {
+    const msg = err instanceof MermaidError ? err.message : `unexpected error: ${(err as Error).message}`;
+    this.notice(`Mermaid import failed at ${msg}. Nothing was inserted.`, "error");
+  }
+
+  /**
+   * Imports Mermaid source next to the drawing, laid out in a worker of its own (pasted text and dropped
+   * files: each import runs to the end, so none stops the drawer's check or another paste). Resolves to
+   * false, with a message, when it does not parse.
+   */
+  async insertMermaid(source: string, opts: { record?: boolean } = {}): Promise<boolean> {
+    const jobs = this.newMermaidJobs();
+    try {
+      const result = await jobs.run(source);
+      return this.insertImport(result, opts);
+    } catch (err) {
+      if (!(err instanceof CancelledError)) this.mermaidFailed(err);
+      return false;
+    } finally {
+      jobs.dispose();
+    }
+  }
+
+  /** Imports and inserts on the main thread, at once; false (with a message) when it does not parse. */
+  importOnMainThread(source: string, opts: { record?: boolean } = {}): boolean {
     let result: MermaidImport;
     try {
       result = this.parseMermaid(source);
     } catch (err) {
-      const msg = err instanceof MermaidError ? err.message : `unexpected error: ${(err as Error).message}`;
-      this.notice(`Mermaid import failed at ${msg}. Nothing was inserted.`, "error");
+      this.mermaidFailed(err);
       return false;
     }
+    return this.insertImport(result, opts);
+  }
+
+  /** Inserts an import's shapes to the right of the drawing, selected and in view. */
+  insertImport(result: MermaidImport, opts: { record?: boolean } = {}): boolean {
     const layer = this.targetLayer();
     if (!layer) {
       this.notice("Every layer is locked or hidden; nothing was inserted.", "error");
@@ -1200,10 +1246,7 @@ export class App {
     try {
       if (format === "json") {
         if (opts.selectionOnly) {
-          const frag = extractFragment(this.store, this.selection.nodes);
-          const doc = createEmptyDocument();
-          const layerId = doc.layers[0]!.id;
-          const snap = { meta: { ...this.store.meta }, layers: doc.layers, nodes: frag.nodes.map((n) => ({ ...n, layer: layerId, parent: frag.nodes.some((p) => p.id === n.parent) ? n.parent : null })), edges: frag.edges.map((e) => ({ ...e, layer: layerId })), groups: frag.groups, assets: frag.assets };
+          const snap = fragmentDocument(this.store.meta, createEmptyDocument().layers[0]!, extractFragment(this.store, this.selection.nodes));
           download(`${base}-selection${FILE_EXTENSION}`, new Blob([stringify(snap)], { type: "application/json" }));
         } else download(`${base}${FILE_EXTENSION}`, new Blob([stringify(this.store.snapshot())], { type: "application/json" }));
       } else if (format === "svg") {
@@ -1220,7 +1263,10 @@ export class App {
         this.notice(`Export refused: ${err.message}`, "error");
         return false;
       }
-      throw err;
+      // Any other failure (a canvas the browser cannot encode, a file it cannot make) is reported as well:
+      // the dialog stays open and nothing was saved. Before 0.1.2 it escaped as an unhandled rejection.
+      this.notice(`Export failed: ${reason(err)}. Nothing was saved.`, "error");
+      return false;
     }
   }
 

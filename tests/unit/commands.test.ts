@@ -12,6 +12,7 @@ import {
   duplicate,
   expandGroups,
   extractFragment,
+  fragmentDocument,
   groupNodes,
   insertFragment,
   moveLayer,
@@ -314,5 +315,23 @@ describe("commands: fragments", () => {
     const ids = insertFragment(b, fragment, { layer: L, dx: 5, dy: 5 });
     assert.equal(ids.length, 1);
     assert.equal(b.nodes.get(ids[0]!)!.x, 5);
+  });
+
+  it("a fragment as a document of its own keeps a parent only when the parent comes with it", () => {
+    const s = fresh();
+    const second = addLayer(s, "Second").id;
+    addNode(s, { id: "f", type: "frame", layer: L, x: 0, y: 0, w: 400, h: 300, text: "Frame" });
+    box(s, "in", 50, 50);
+    addNode(s, { id: "g", type: "frame", layer: second, x: 1000, y: 0, w: 400, h: 300, text: "Other" });
+    addNode(s, { id: "out", type: "box", layer: second, x: 1050, y: 50, w: 100, h: 60, text: "out" });
+    addEdge(s, { layer: L, from: "in", to: "out" });
+    assert.equal(s.nodes.get("out")!.parent, "g");
+    const layer = createEmptyDocument().layers[0]!;
+    const doc = fragmentDocument(s.meta, layer, extractFragment(s, ["f", "out"]));
+    const nodes = [...doc.nodes];
+    assert.deepEqual(nodes.map((n) => [n.id, n.parent, n.layer]).sort(), [["f", null, layer.id], ["in", "f", layer.id], ["out", null, layer.id]]);
+    assert.deepEqual([...doc.edges].map((e) => e.layer), [layer.id]);
+    assert.deepEqual(doc.layers, [layer]);
+    assert.notEqual(doc.meta, s.meta, "a copy of the title block");
   });
 });
