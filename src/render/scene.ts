@@ -3,6 +3,7 @@
 // the world regions that must be redrawn.
 
 import { expandBounds, rectBounds, unionBounds } from "../core/geometry.ts";
+import { attachRect } from "../core/builtin-specs.ts";
 import type { NodeTypeRegistry, NodeTypeSpec } from "../core/registry.ts";
 import { chooseSides, routeEdge, ROUTE_MARGIN, type Route } from "../core/routing.ts";
 import { isShapeKind, type ShapeKind } from "../core/shapes.ts";
@@ -230,10 +231,12 @@ export class Scene {
     const toPort = selfLoop ? { side: fromPort.side, at: edge.to.at ?? Math.min(0.95, fromPort.at + 0.3) } : this.portFor(to, edge, "to", from, overrides);
     const region = this.routeRegion(from, to);
     const obstacles = edge.route === "straight" || selfLoop ? [] : this.obstaclesFor(region, from, to, overrides);
+    const fromRect = attachRect(from);
+    const toRect = attachRect(to);
     const route = routeEdge({
       kind: edge.route,
-      from: { rect: from, shape: nodeShape(from), side: fromPort.side, at: fromPort.at },
-      to: { rect: to, shape: nodeShape(to), side: toPort.side, at: toPort.at },
+      from: { rect: fromRect, shape: fromRect === from ? nodeShape(from) : "rect", side: fromPort.side, at: fromPort.at, fixed: edge.from.side !== null },
+      to: { rect: toRect, shape: toRect === to ? nodeShape(to) : "rect", side: toPort.side, at: toPort.at, fixed: edge.to.side !== null },
       obstacles,
       selfLoop,
     });

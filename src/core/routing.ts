@@ -16,6 +16,8 @@ export interface RouteEnd {
   shape: ShapeKind;
   side: Side;
   at: number;
+  /** The side and position were chosen by the user (or an importer): straight routes start exactly there. */
+  fixed?: boolean;
 }
 
 export interface RouteInput {
@@ -88,8 +90,8 @@ function center(r: Rect): Point {
 
 function straight(input: RouteInput): Route {
   const { from, to } = input;
-  const start = boundaryPoint(from.shape, from.rect, center(to.rect));
-  const end = boundaryPoint(to.shape, to.rect, center(from.rect));
+  const start = from.fixed ? shapeSidePoint(from.shape, from.rect, from.side, from.at) : boundaryPoint(from.shape, from.rect, center(to.rect));
+  const end = to.fixed ? shapeSidePoint(to.shape, to.rect, to.side, to.at) : boundaryPoint(to.shape, to.rect, center(from.rect));
   return polylineRoute("straight", [start, end], true);
 }
 

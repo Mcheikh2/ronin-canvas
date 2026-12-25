@@ -1,10 +1,11 @@
 // The drawing half of node types: how each built-in type looks on the canvas and in SVG. Plugins implement
 // the same NodeTypeDefinition interface (see docs/PLUGINS.md and examples/plugins/).
 
-import { boxSpec, codeSpec, frameSpec, imageSpec, lifelineSpec, noteSpec, textSpec } from "../core/builtin-specs.ts";
+import { boxSpec, codeSpec, frameSpec, imageSpec, LIFELINE_HEAD, lifelineSpec, noteSpec, textSpec } from "../core/builtin-specs.ts";
 import type { NodeTypeSpec } from "../core/registry.ts";
 import { isShapeKind, pathToSvg, shapeDetail, shapePath, shapeTextArea, tracePath, type PathCmd, type ShapeKind } from "../core/shapes.ts";
 import { languageLabel } from "../core/text/code.ts";
+import { LABEL_FONT, LABEL_PAD_X, LABEL_PAD_Y } from "../core/text/label.ts";
 import type { InkRole, TextRun } from "../core/text/layout.ts";
 import { font, type Measurer } from "../core/text/measure.ts";
 import type { Asset, CanvasNode, NodeStyle, Rect } from "../core/types.ts";
@@ -59,7 +60,7 @@ export interface NodeTypeDefinition extends NodeTypeSpec {
 
 // ---- shared painting ---------------------------------------------------------------------------------
 
-export const LABEL_FONT = font("sans", 13, 500);
+export { LABEL_FONT };
 const CAPTION_FONT = font("sans", 9.5, 600);
 const SMALL_FONT = font("sans", 10, 400, true);
 const MONO_SMALL = font("mono", 9.5, 400);
@@ -164,8 +165,8 @@ function labelInk(node: CanvasNode): InkRole {
 }
 
 function labelLayout(node: CanvasNode, layouts: LayoutCache, area: Rect): { runs: TextRun[]; ox: number; oy: number; truncated: boolean } {
-  const padX = 8;
-  const padY = 4;
+  const padX = LABEL_PAD_X;
+  const padY = LABEL_PAD_Y;
   const w = Math.max(4, area.w - 2 * padX);
   const h = Math.max(4, area.h - 2 * padY);
   const lay = layouts.labelFor(node, LABEL_FONT, w, h, "center", labelInk(node));
@@ -599,7 +600,7 @@ const image: NodeTypeDefinition = {
 
 // ---- lifeline ----------------------------------------------------------------------------------------
 
-export const LIFELINE_HEAD = 36;
+export { LIFELINE_HEAD };
 
 const lifeline: NodeTypeDefinition = {
   ...lifelineSpec,

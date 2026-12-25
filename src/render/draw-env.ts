@@ -2,6 +2,7 @@
 // hairlines crisp and text consistent between the screen, PNG export and SVG export.
 
 import { layoutCode, type CodeLayout } from "../core/text/code.ts";
+import { LABEL_LINE_HEIGHT } from "../core/text/label.ts";
 import { flowText, type Deco, type TextLayout, type TextRun } from "../core/text/layout.ts";
 import { layoutMarkdown } from "../core/text/markdown.ts";
 import { cssFont, type FontSpec, type Measurer } from "../core/text/measure.ts";
@@ -177,7 +178,7 @@ export class LayoutCache {
     const key = `${font.size}|${font.weight}|${width}|${maxH}|${align}|${ink}`;
     const c = this.labels.get(node);
     if (c && c.key === key) return c;
-    const r = flowText([{ text: node.text, font, ink }], this.m, { x: 0, y: 0, maxWidth: width, lineHeight: 1.3, align, maxY: maxH, keepFirstLine: true });
+    const r = flowText([{ text: node.text, font, ink }], this.m, { x: 0, y: 0, maxWidth: width, lineHeight: LABEL_LINE_HEIGHT, align, maxY: maxH, keepFirstLine: true });
     const entry = { key, runs: r.runs, height: r.bottom, truncated: r.truncated };
     this.labels.set(node, entry);
     return entry;

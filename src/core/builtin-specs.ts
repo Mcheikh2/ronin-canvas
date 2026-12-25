@@ -3,7 +3,7 @@
 import { asRecord, DataError, optEnum, optNumber, optString, type NodeTypeSpec } from "./registry.ts";
 import { SHAPE_KINDS, SHAPE_LABELS, type ShapeKind } from "./shapes.ts";
 import { CODE_LANGUAGES, languageLabel, normalizeLanguage } from "./text/code.ts";
-import type { CanvasNode } from "./types.ts";
+import type { CanvasNode, Rect } from "./types.ts";
 
 const firstLine = (s: string, max = 60) => {
   const line = s.split("\n").find((l) => l.trim()) ?? "";
@@ -111,6 +111,19 @@ export const imageSpec: NodeTypeSpec = {
   obstacle: true,
   describe: (n) => `Image${n.text ? ` "${firstLine(n.text)}"` : ""}`,
 };
+
+/** Height of a lifeline's head box; messages attach to the line below it. */
+export const LIFELINE_HEAD = 36;
+
+/**
+ * The rectangle connectors attach to. For a lifeline that is its centre line below the head, so messages
+ * meet the dashed line; for everything else it is the node itself.
+ */
+export function attachRect(n: CanvasNode): Rect {
+  if (n.type !== "lifeline") return n;
+  const top = n.y + Math.min(LIFELINE_HEAD, n.h / 2);
+  return { x: n.x + n.w / 2 - 0.5, y: top, w: 1, h: Math.max(1, n.y + n.h - top) };
+}
 
 /** A sequence-diagram participant: a head box and a dashed lifeline below it. */
 export const lifelineSpec: NodeTypeSpec = {

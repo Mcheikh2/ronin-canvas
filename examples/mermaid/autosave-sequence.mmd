@@ -1,0 +1,20 @@
+%% How Ronin Canvas saves a drawing (written for this project).
+sequenceDiagram
+  autonumber
+  actor U as Person drawing
+  participant UI as Canvas UI
+  participant S as DocStore
+  participant IDB as IndexedDB
+  U->>UI: drags a box
+  UI->>S: moveNodes (one transaction)
+  S-->>UI: change set
+  Note right of UI: redraws only the dirty regions
+  loop every change, debounced 800 ms
+    UI->>IDB: put current, keep previous
+    alt write succeeds
+      IDB-->>UI: done
+    else quota exceeded or blocked
+      IDB--xUI: error
+      UI->>U: status line shows the save failed
+    end
+  end

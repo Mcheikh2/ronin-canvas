@@ -4,13 +4,14 @@ import { pointAlongPolyline } from "../core/geometry.ts";
 import type { Route } from "../core/routing.ts";
 import { pathToSvg, tracePath } from "../core/shapes.ts";
 import { flowText, type TextRun } from "../core/text/layout.ts";
-import { font, type Measurer } from "../core/text/measure.ts";
+import { EDGE_LABEL_FONT } from "../core/text/label.ts";
+import type { Measurer } from "../core/text/measure.ts";
 import type { CanvasEdge, Marker, Point } from "../core/types.ts";
 import type { DrawEnv } from "./draw-env.ts";
 import { esc, n, svgRuns } from "./svg.ts";
 import { PALETTE } from "./theme.ts";
 
-export const EDGE_LABEL_FONT = font("sans", 11, 400);
+export { EDGE_LABEL_FONT };
 const MARK_L = 9;
 const MARK_W = 7;
 const CIRCLE_R = 3.6;

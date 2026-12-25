@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { insertFragment } from "../../src/core/commands.ts";
+import { createEmptyDocument } from "../../src/core/document.ts";
+import { MermaidError } from "../../src/core/mermaid/common.ts";
+import { parseFlowchart } from "../../src/core/mermaid/flowchart.ts";
+import { importMermaid } from "../../src/core/mermaid/index.ts";
+import { parseSequence } from "../../src/core/mermaid/sequence.ts";
+import { BUILTIN_SPECS } from "../../src/core/builtin-specs.ts";
+import { NodeTypeRegistry } from "../../src/core/registry.ts";
+import { parseDocument, stringify } from "../../src/core/schema.ts";
+import { DocStore } from "../../src/core/store.ts";
+import { ApproxMeasurer } from "../../src/core/text/measure.ts";
+
+const m = new ApproxMeasurer();
+const types = new NodeTypeRegistry();
+for (const s of BUILTIN_SPECS) types.register(s);
+
+function edgeSummary(src: string) {
+  return parseFlowchart(src).edges.map((e) => `${e.from}>${e.to}:${e.line}:${e.startMarker}/${e.endMarker}:${e.length}${e.invisible ? ":inv" : ""}${e.label ? `:"${e.label}"` : ""}`);
+}
+
+function expectError(fn: () => unknown, line: number, pattern: RegExp) {
+  assert.throws(fn, (err: unknown) => {
+    assert.ok(err instanceof MermaidError, `expected a MermaidError, got ${String(err)}`);
+    assert.equal(err.line, line, `line of "${err.message}"`);
+    assert.match(err.message, pattern);
+    return true;
+  });
+}
+
+describe("mermaid flowchart parser", () => {
+  it("reads every direction keyword", () => {
+    assert.equal(parseFlowchart("flowchart TD\nA").direction, "TB");
+    assert.equal(parseFlowchart("graph TB\nA").direction, "TB");
+    assert.equal(parseFlowchart("flowchart LR\nA").direction, "LR");
+    assert.equal(parseFlowchart("flowchart RL\nA").direction, "RL");
+    assert.equal(parseFlowchart("flowchart BT\nA").direction, "BT");
+    assert.equal(parseFlowchart("flowchart\nA").direction, "TB");
+  });
+
+  it("maps every node shape", () => {
+    const g = parseFlowchart(
+      "flowchart TD\n a[rect]\n b(round)\n c([stadium])\n d[[sub]]\n e[(db)]\n f((circle))\n g(((double)))\n h>flag]\n i{decide}\n j{{hex}}\n k[/in/]\n l[\\out\\]\n m[/trap\\]\n n[\\inv/]",
+    );
+    const shapes = Object.fromEntries([...g.nodes.values()].map((n) => [n.id, n.shape]));
+    assert.deepEqual(shapes, {
+      a: "rect", b: "chamfer", c: "stadium", d: "subroutine", e: "cylinder", f: "circle", g: "doublecircle",
+      h: "asymmetric", i: "diamond", j: "hexagon", k: "parallelogram", l: "parallelogram-alt", m: "trapezoid", n: "trapezoid-alt",
+    });
+    assert.equal(g.nodes.get("i")!.label, "decide");
+  });
+
+  it("reads link styles, markers and lengths", () => {
+    assert.deepEqual(edgeSummary("flowchart LR\nA-->B\nA---B\nA-.->B\nA-.-B\nA==>B\nA===B\nA--oB2\nA --x C\nA<-->B\nA o--o B\nA x--x B\nA--->B\nA~~~B"), [
+      "A>B:solid:none/arrow:1",
+      "A>B:solid:none/none:1",
+      "A>B:dashed:none/arrow:1",
+      "A>B:dashed:none/none:1",
+      "A>B:thick:none/arrow:1",
+      "A>B:thick:none/none:1",
+      "A>B2:solid:none/circle:1",
+      "A>C:solid:none/cross:1",
+      "A>B:solid:arrow/arrow:1",
+      "A>B:solid:circle/circle:1",
+      "A>B:solid:cross/cross:1",
+      "A>B:solid:none/arrow:2",
+      "A>B:solid:none/none:1:inv",
+    ]);
+  });
+
+  it("reads both label syntaxes, chains and ampersands", () => {
+    assert.deepEqual(edgeSummary("flowchart LR\nA-- yes -->B\nA-->|no|C\nA-. maybe .->D\nA== must ==>E\nA -- not now --- F"), [
+      'A>B:solid:none/arrow:1:"yes"',
+      'A>C:solid:none/arrow:1:"no"',
+      'A>D:dashed:none/arrow:1:"maybe"',
+      'A>E:thick:none/arrow:1:"must"',
+      'A>F:solid:none/none:1:"not now"',
+    ]);
+    assert.deepEqual(edgeSummary("flowchart LR\nA --> B --> C\nX & Y --> Z & W"), [
+      "A>B:solid:none/arrow:1",
+      "B>C:solid:none/arrow:1",
+      "X>Z:solid:none/arrow:1",
+      "X>W:solid:none/arrow:1",
+      "Y>Z:solid:none/arrow:1",
+      "Y>W:solid:none/arrow:1",
+    ]);
+  });
+
+  it("decodes labels without ever producing HTML", () => {
+    const g = parseFlowchart('flowchart TD\nA["a ; b [c] #quot;q#quot; #35;1"]\nB[one<br/>two<br>three]\nC[<b>bold</b> &amp; &lt;tag&gt;]\nD["`markdown string`"]');
+    assert.equal(g.nodes.get("A")!.label, 'a ; b [c] "q" #1');
+    assert.equal(g.nodes.get("B")!.label, "one\ntwo\nthree");
+    assert.equal(g.nodes.get("C")!.label, "bold & <tag>");
+    assert.equal(g.nodes.get("D")!.label, "markdown string");
+    assert.ok(g.warnings.some((w) => /plain text/.test(w.message)));
+  });
+
+  it("keeps ids with dashes and dots apart from links", () => {
+    const g = parseFlowchart("flowchart LR\napi-gateway --> auth.v2\nx-1-.->y");
+    assert.deepEqual([...g.nodes.keys()], ["api-gateway", "auth.v2", "x-1", "y"]);
+  });
+
+  it("splits statements on semicolons and ignores comments", () => {
+    const g = parseFlowchart("%% leading comment\nflowchart LR; A-->B; B-->C %% trailing\n%% A-->Z\n");
+    assert.equal(g.edges.length, 2);
+    assert.ok(!g.nodes.has("Z"));
+  });
+
+  it("nests subgraphs and links to them", () => {
+    const g = parseFlowchart("flowchart TB\nsubgraph outer [Outer box]\n  subgraph inner\n    A --> B\n  end\n  C\nend\nD --> outer\nsubgraph \"Quoted title\"\n  E\nend");
+    assert.equal(g.subgraphs.get("outer")!.title, "Outer box");
+    assert.equal(g.subgraphs.get("inner")!.parent, "outer");
+    assert.equal(g.nodes.get("A")!.parent, "inner");
+    assert.equal(g.nodes.get("C")!.parent, "outer");
+    assert.equal(g.nodes.get("D")!.parent, null);
+    assert.ok(!g.nodes.has("outer"), "a bare reference to a subgraph is not a node");
+    assert.equal(g.subgraphs.get("Quoted_title")!.title, "Quoted title");
+    assert.equal(g.nodes.get("E")!.parent, "Quoted_title");
+  });
+
+  it("a node first mentioned outside joins the subgraph that lists it", () => {
+    const g = parseFlowchart("flowchart LR\nA --> B\nsubgraph S\n  B\nend\nsubgraph T\n  B --> C\nend");
+    assert.equal(g.nodes.get("B")!.parent, "S");
+    assert.equal(g.nodes.get("C")!.parent, "T");
+  });
+
+  it("reads the @{ shape } syntax", () => {
+    const g = parseFlowchart('flowchart LR\nA@{ shape: cyl, label: "Orders DB" }\nB@{ shape: comet }');
+    assert.equal(g.nodes.get("A")!.shape, "cylinder");
+    assert.equal(g.nodes.get("A")!.label, "Orders DB");
+    assert.equal(g.nodes.get("B")!.shape, "rect");
+    assert.ok(g.warnings.some((w) => /comet/.test(w.message)));
+  });
+
+  it("warns about styling and click statements without failing", () => {
+    const g = parseFlowchart("flowchart LR\nA:::hot --> B\nclassDef hot fill:#f00\nclass A hot\nstyle B fill:#0f0\nlinkStyle 0 stroke:#00f\nclick A callback");
+    assert.equal(g.edges.length, 1);
+    const text = g.warnings.map((w) => w.message).join("\n");
+    assert.match(text, /class names/);
+    assert.match(text, /not imported/);
+    assert.match(text, /click handlers/);
+    assert.ok(g.warnings.every((w) => w.line >= 2));
+  });
+
+  it("reports errors with the line and column", () => {
+    expectError(() => parseFlowchart("flowchart LR\nA --> B\nsubgraph S\nC"), 4, /not closed with "end"/);
+    expectError(() => parseFlowchart("flowchart LR\nA[open label\nB"), 2, /not closed/);
+    expectError(() => parseFlowchart("flowchart XY\nA"), 1, /unknown direction/);
+    expectError(() => parseFlowchart("flowchart LR\nA --> B C"), 2, /unexpected "C"/);
+    expectError(() => parseFlowchart("flowchart LR\nA -->"), 2, /needs a node after it/);
+    expectError(() => parseFlowchart("flowchart LR\nend"), 2, /without a matching/);
+    expectError(() => parseFlowchart("pie title Pets\n"), 1, /expected "flowchart" or "graph"/);
+    expectError(() => parseFlowchart("flowchart LR\nA -- dangling label B"), 2, /not followed by the rest of the link/);
+    const err = (() => {
+      try {
+        parseFlowchart("flowchart LR\n  A --> B ]");
+      } catch (e) {
+        return e as MermaidError;
+      }
+      return null;
+    })();
+    assert.ok(err);
+    assert.equal(err.column, 11);
+  });
+
+  it("refuses sources over the size limit", () => {
+    assert.throws(() => parseFlowchart("flowchart LR\n" + "A-->B\n".repeat(40_000)), /longer than/);
+  });
+
+  it("survives random damage without crashing (errors are MermaidErrors)", () => {
+    const base = readFileSync(new URL("../../examples/mermaid/ronin-swarm-architecture.mmd", import.meta.url), "utf8");
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const junk = "[](){}<>|-=.~&;:\"'`#%\n ox";
+    for (let round = 0; round < 300; round++) {
+      const chars = base.split("");
+      const edits = 1 + Math.floor(rnd() * 6);
+      for (let k = 0; k < edits; k++) {
+        const at = Math.floor(rnd() * chars.length);
+        if (rnd() < 0.5) chars.splice(at, 1);
+        else chars.splice(at, 0, junk.charAt(Math.floor(rnd() * junk.length)));
+      }
+      try {
+        const r = importMermaid(chars.join(""), m);
+        for (const e of r.fragment.edges) {
+          assert.ok(r.fragment.nodes.some((n) => n.id === e.from.node));
+          assert.ok(r.fragment.nodes.some((n) => n.id === e.to.node));
+        }
+      } catch (err) {
+        assert.ok(err instanceof MermaidError, `round ${round}: ${String(err)}`);
+      }
+    }
+  });
+});
+
+describe("mermaid import and layout", () => {
+  const swarm = readFileSync(new URL("../../examples/mermaid/ronin-swarm-architecture.mmd", import.meta.url), "utf8");
+
+  it("imports the Ronin Swarm architecture diagram", () => {
+    const r = importMermaid(swarm, m);
+    assert.equal(r.kind, "flowchart");
+    assert.equal(r.stats.frames, 4);
+    assert.equal(r.stats.nodes, 22);
+    assert.equal(r.fragment.edges.length, 13);
+    const byText = new Map(r.fragment.nodes.map((n) => [n.text, n]));
+    assert.equal(byText.get("swarm.db\nnode:sqlite WAL")!.data["shape"], "cylinder");
+    assert.equal(byText.get("runs/<id>/ws, artifacts")!.data["shape"], "cylinder");
+    const label = r.fragment.edges.find((e) => e.label === "fetch / EventSource");
+    assert.ok(label, "the labelled link between subgraphs is kept");
+    const web = byText.get("packages/web (Vite + React)")!;
+    const server = byText.get("packages/server")!;
+    assert.equal(web.type, "frame");
+    assert.equal(label!.from.node, web.id);
+    assert.equal(label!.to.node, server.id);
+  });
+
+  it("lays out without overlaps and with frames around their contents", () => {
+    const r = importMermaid(swarm, m);
+    const boxes = r.fragment.nodes.filter((n) => n.type === "box");
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i]!;
+        const b = boxes[j]!;
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        assert.ok(!overlap, `${a.text} overlaps ${b.text}`);
+      }
+    }
+    const byId = new Map(r.fragment.nodes.map((n) => [n.id, n]));
+    for (const n of r.fragment.nodes) {
+      if (!n.parent) continue;
+      const f = byId.get(n.parent)!;
+      assert.equal(f.type, "frame");
+      assert.ok(n.x >= f.x && n.y >= f.y && n.x + n.w <= f.x + f.w && n.y + n.h <= f.y + f.h, `${n.text} is inside ${f.text}`);
+    }
+    // Left to right: the web frame is left of the engine frame.
+    const frames = r.fragment.nodes.filter((n) => n.type === "frame");
+    const web = frames.find((f) => f.text.startsWith("packages/web"))!;
+    const engine = frames.find((f) => f.text === "packages/engine")!;
+    assert.ok(web.x < engine.x);
+  });
+
+  it("inserts into a document that saves and reloads cleanly", () => {
+    const store = new DocStore(createEmptyDocument());
+    const layer = store.layers[0]!.id;
+    const r = importMermaid(swarm, m);
+    const ids = insertFragment(store, r.fragment, { layer, label: "Import Mermaid" });
+    assert.equal(ids.length, r.fragment.nodes.length);
+    assert.equal(store.edges.size, 13);
+    const loaded = parseDocument(stringify(store.snapshot()), types);
+    assert.equal(loaded.warnings.length, 0, loaded.warnings.join("; "));
+    assert.equal([...loaded.snapshot.nodes].length, 26);
+    store.undo();
+    assert.equal(store.nodes.size, 0, "the import is one undo step");
+  });
+
+  it("names unsupported diagram types", () => {
+    expectError(() => importMermaid("stateDiagram-v2\n[*] --> A", m), 1, /"stateDiagram-v2" diagrams are not supported/);
+    expectError(() => importMermaid("   \n%% only a comment\n", m), 1, /empty/);
+  });
+
+  it("reads the front-matter title and keeps line numbers", () => {
+    const r = importMermaid("---\ntitle: Payments\n---\nflowchart LR\nA-->B", m);
+    assert.equal(r.title, "Payments");
+    expectError(() => importMermaid("---\ntitle: X\n---\nflowchart LR\nA-->", m), 5, /needs a node/);
+  });
+});
+
+describe("mermaid sequence diagrams", () => {
+  const src = readFileSync(new URL("../../examples/mermaid/autosave-sequence.mmd", import.meta.url), "utf8");
+
+  it("parses participants, messages, notes and blocks", () => {
+    const g = parseSequence(src.replace(/^%%.*\n/, ""));
+    assert.deepEqual(g.participants.map((p) => [p.id, p.label, p.actor]), [
+      ["U", "Person drawing", true],
+      ["UI", "Canvas UI", false],
+      ["S", "DocStore", false],
+      ["IDB", "IndexedDB", false],
+    ]);
+    const kinds = g.items.map((i) => i.kind).join(",");
+    assert.equal(kinds, "message,message,message,note,open,message,open,message,section,message,message,close,close");
+    const err = g.items.find((i) => i.kind === "message" && i.endMarker === "cross");
+    assert.ok(err);
+    assert.equal(g.autonumber, true);
+  });
+
+  it("lays out lifelines with messages fixed to their rows", () => {
+    const r = importMermaid(src, m);
+    assert.equal(r.kind, "sequence");
+    const lifelines = r.fragment.nodes.filter((n) => n.type === "lifeline");
+    assert.equal(lifelines.length, 4);
+    for (let i = 1; i < lifelines.length; i++) assert.ok(lifelines[i]!.x > lifelines[i - 1]!.x + lifelines[i - 1]!.w, "columns do not overlap");
+    assert.equal(r.fragment.edges.length, 7);
+    let lastAt = -1;
+    for (const e of r.fragment.edges) {
+      assert.equal(e.route, "straight");
+      assert.ok(e.from.side && e.to.side, "message ends are fixed");
+      assert.ok(e.from.at! > lastAt, "messages go down the page in order");
+      lastAt = e.from.at!;
+    }
+    assert.match(r.fragment.edges[0]!.label, /^1\. drags a box$/);
+    const frames = r.fragment.nodes.filter((n) => n.type === "frame").map((f) => f.text);
+    assert.deepEqual(frames.sort(), ["ALT · write succeeds", "ELSE · quota exceeded or blocked", "LOOP · every change, debounced 800 ms"]);
+    assert.equal(r.fragment.nodes.filter((n) => n.type === "note").length, 1);
+  });
+
+  it("reports sequence errors with line numbers", () => {
+    expectError(() => parseSequence("sequenceDiagram\nA->>B: hi\nelse nope"), 3, /only allowed inside "alt"/);
+    expectError(() => parseSequence("sequenceDiagram\nloop forever\nA->>B: hi"), 2, /not closed/);
+    expectError(() => parseSequence("sequenceDiagram\nA says hello"), 2, /not a statement/);
+    expectError(() => parseSequence("sequenceDiagram\nNote over A,B,C: too many"), 2, /at most two/);
+  });
+});

@@ -1,0 +1,41 @@
+%% Architecture of Ronin Swarm, copied from software/ronin-swarm/ARCHITECTURE.md
+%% (RONIN Labs, Apache-2.0). Used as a real-world import example.
+flowchart LR
+  subgraph web["packages/web (Vite + React)"]
+    ED[Plan editor<br/>@xyflow/react]
+    RV[Run control<br/>lanes, meters, log]
+    AP[Approvals inbox]
+    AR[Artifacts browser]
+    RP[Replay scrubber]
+  end
+  subgraph proto["packages/protocol (pure TS)"]
+    WF[workflow schema<br/>validate, topo order, layout]
+    EV[event types]
+    RD[reduceRun]
+    TK[token approximation]
+  end
+  subgraph server["packages/server"]
+    HTTP[HTTP API<br/>127.0.0.1:47110]
+    SSE[SSE streams]
+    CLI[ronin-swarm CLI]
+  end
+  subgraph engine["packages/engine"]
+    SCH[Scheduler tick]
+    POOL[Worker pool]
+    AG[Agent loop]
+    BUD[Budget reservations]
+    WS[Workspaces + path guard]
+    PRV[Provider registry]
+  end
+  DB[(swarm.db<br/>node:sqlite WAL)]
+  FS[(runs/&lt;id&gt;/ws, artifacts)]
+  web -- fetch / EventSource --> server
+  web --- proto
+  server --> engine
+  engine --- proto
+  SCH --> DB
+  POOL --> AG --> PRV
+  AG --> WS --> FS
+  AG --> BUD --> DB
+  PRV -->|scripted| S[(no network)]
+  PRV -->|openai-compatible / ollama| L[(local model server)]
