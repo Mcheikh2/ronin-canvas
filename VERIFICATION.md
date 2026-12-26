@@ -402,6 +402,7 @@ flaky since 0.1.1, and fixed the test only. No regression was found in the main 
 | the new unit tests (`commands.test.ts` part, `mermaid-jobs.test.ts`) copied into a clone of def014b, `node --test` | both files fail on 0.1.1: "does not provide an export named 'fragmentDocument'", and `src/core/mermaid/protocol.ts` not found |
 | `npm run test:all` in the working tree with the test fix below (alongside the journeys, so slower) | build ok; 141 unit and 34 end-to-end tests passed, 0 failed (end-to-end 139.4 s) |
 | `npm run test:all` in the working tree after the docs, nothing else of the verifier running (`tests/last-run.txt`) | build ok (8.5 s); 141 unit and 34 end-to-end tests passed, 0 failed (60.8 s); JSON selection 37 ms; no `tests/e2e/.downloads/` left |
+| after the verification commit ddc60c9: `git clone` into scratch, `npm ci --prefer-offline`, `npm run test:all`, `cmp`/`diff -r` with `builds/ronin-canvas/` | npm ci 42 s (31 packages, busy machine); build ok (7.4 s); 141 unit and 34 end-to-end tests passed, 0 failed (78.2 s); its single file is byte-identical to the released one and its `dist/` to `site/` apart from the benchmark page, so the release is also what the final source builds |
 
 ### Each change: its test on 0.1.1 and on 0.1.2
 
