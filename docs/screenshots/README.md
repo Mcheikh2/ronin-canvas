@@ -58,3 +58,19 @@ npm run build && node scripts/screenshots.mjs 04 wave3
 
 The script fails if a page logs an error. Each PNG was opened and checked by eye after capture (not
 blank, fully drawn, routing finished: the script waits until no connector route is pending).
+
+## Wave 3 verification capture (0.1.2)
+
+Captured 2026-12-26 by the wave-3 verifier from the released single file
+(`builds/ronin-canvas/ronin-canvas.html`, 0.1.2, sha256 31886a74...), opened from disk in Chrome 159
+headless at 1440x900 with the studio's capture tool. It was opened and checked by eye after capture.
+The steps file was in the verifier's scratch folder, since deleted; its steps are listed below. Exact
+command, from the project root:
+
+```sh
+node "$RONIN_ROOT/tools/shot-web.mjs" --file ../../builds/ronin-canvas/ronin-canvas.html --steps review-w3-steps.json --width 1440 --height 900
+```
+
+| File | What it shows | Steps |
+| --- | --- | --- |
+| `review-w3-insert-stopped.png` | A defect the verification found in 0.1.2 (low, open). An Insert of a generated chart of 2,000 nodes in 10 subgraphs was stopped because the source changed while its layout ran. The notice says so ("Insert stopped: ... Nothing was inserted."), and the sheet is still empty. But the drawer's status line still reads "Laying out the diagram to insert it…". It keeps saying so until the check of the new source ends (`VERIFICATION.md`, "Wave 3 verification"). | Mermaid; paste the generated source (value + input event); Insert; 400 ms later append the line `n1999 --> extra[Typed during Insert]` (value + input event); wait for the notice; shot. shot-web reported no console errors |

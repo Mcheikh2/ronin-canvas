@@ -3,6 +3,15 @@
 All notable changes to Ronin Canvas. The format follows Keep a Changelog; versions follow Semantic
 Versioning.
 
+## [Unreleased]
+
+### Tests
+
+- The end-to-end test "presses a focused button with Enter even with a node selected; ..." waits for the
+  export dialog's close event to move the focus before it checks where the focus is. Asked at once, the focus
+  was still on the Export button in 8 of 80 tries on 0.1.1 and on 0.1.2 alike, and the test failed in one
+  of the verification's full runs (wave-3 verification, `docs/DECISIONS.md` D22). The app is unchanged.
+
 ## [0.1.2] - 2026-12-26
 
 Wave 3 improvements; see `VERIFICATION.md`, "Wave 3 improvements".

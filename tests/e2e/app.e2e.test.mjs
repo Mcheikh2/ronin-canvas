@@ -234,6 +234,9 @@ describe("accessibility", () => {
       assert.equal(await editing(), false);
       await page.keyboard.press("Escape");
       // Closing a dialog gives the focus back to the canvas, where Enter edits the selected node's label.
+      // The dialog's close event, which moves the focus, comes in a task after Escape: wait for it (wave-3
+      // verification: asked at once, the focus was still on Export in 8 of 80 tries on 0.1.1 and on 0.1.2).
+      await page.waitForFunction(() => document.activeElement?.id === "canvas", null, { timeout: 2000 }).catch(() => undefined);
       assert.equal(await page.evaluate(() => document.activeElement?.id), "canvas");
       await page.keyboard.press("Enter");
       assert.equal(await editing(), true);

@@ -192,3 +192,16 @@ change how the app is used. That is a product decision for the owner, recorded a
 a run needs it.
 **Why:** the folder was an uncited leftover of every run (wave-2 summary). The files in it are made by the
 tests themselves and checked in the same run.
+
+## D22. The wave-3 verification fixes a racy test and leaves an app defect for the next release
+
+**Decided (wave-3 verifier):** the end-to-end test "presses a focused button with Enter even with a node
+selected; ..." now waits up to 2 s for the focus to reach the canvas after Escape closes the export
+dialog, before it asserts. The drawer's status line after a stopped Insert is wrong for a few seconds (it
+says "Laying out the diagram to insert it…" while the notice says the insert was stopped). That is
+recorded as a low open issue, with its cause and a fix, and is not fixed in the verification.
+**Why:** the dialog's `close` event, which moves the focus, comes in a later task than Escape. Asked at
+once, the focus was still on the Export button in 8 of 80 tries on 0.1.1 and in 8 of 80 on 0.1.2, and on
+the canvas 200 ms later in all 160. The app behaves correctly; the test was racy, so a test-only change
+fixes it and the 0.1.2 release stays valid. Any change to the app, even one line, needs a new release
+number and a rebuild (studio rule D-026). The verification's role is to check 0.1.2, not to ship 0.1.3.

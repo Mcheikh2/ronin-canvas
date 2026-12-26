@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-26T01:13:37.463Z",
+  "label": "verify2-before",
+  "dist": "../old/dist",
+  "chart": {
+    "nodes": 2997,
+    "subgraphs": 10,
+    "links": 2996,
+    "typedLines": 3,
+    "finalNodes": 3000,
+    "sourceChars": 120621
+  },
+  "machine": {
+    "cpus": "AMD Ryzen 9 7900X 12-Core Processor",
+    "cores": 24,
+    "platform": "win32 10.0.26300",
+    "node": "v24.21.0"
+  },
+  "chrome": "159.0.8154.113",
+  "headless": true,
+  "medians": {
+    "startup": {
+      "readyAtMs": 184,
+      "domContentLoadedMs": 79,
+      "heapUsedMb": 3.12
+    },
+    "wall": {
+      "pasteToResultMs": 7252,
+      "typingMs": 23459,
+      "lastKeyToResultMs": 11923,
+      "insertMs": 10227
+    },
+    "lastWorkerMs": null,
+    "phases": [
+      {
+        "phase": "paste",
+        "longestTaskMs": 6988,
+        "longTasks": 1,
+        "totalBlockingMs": 6938,
+        "longestFrameGapMs": 6985.5,
+        "longestInputDelayMs": 0.9,
+        "longestEventMs": 32,
+        "slowEvents": 15
+      },
+      {
+        "phase": "typing",
+        "longestTaskMs": 12154,
+        "longTasks": 3,
+        "totalBlockingMs": 29566,
+        "longestFrameGapMs": 12148.2,
+        "longestInputDelayMs": 9116.8,
+        "longestEventMs": 9128,
+        "slowEvents": 154
+      },
+      {
+        "phase": "insert",
+        "longestTaskMs": 10151,
+        "longTasks": 1,
+        "totalBlockingMs": 10101,
+        "longestFrameGapMs": 10180.9,
+        "longestInputDelayMs": 1.6,
+        "longestEventMs": 10200,
+        "slowEvents": 17
+      }
+    ]
+  },
+  "runs": [
+    {
+      "run": 0,
+      "version": "0.1.1",
+      "startup": {
+        "readyAtMs": 184,
+        "domContentLoadedMs": 79,
+        "heapUsedMb": 3.12
+      },
+      "wall": {
+        "pasteToResultMs": 7252,
+        "typingMs": 23459,
+        "lastKeyToResultMs": 11923,
+        "insertMs": 10227
+      },
+      "phases": [
+        {
+          "phase": "paste",
+          "longestTaskMs": 6988,
+          "longTasks": 1,
+          "totalBlockingMs": 6938,
+          "longestFrameGapMs": 6985.5,
+          "longestInputDelayMs": 0.9,
+          "longestEventMs": 32,
+          "slowEvents": 15
+        },
+        {
+          "phase": "typing",
+          "longestTaskMs": 12154,
+          "longTasks": 3,
+          "totalBlockingMs": 29566,
+          "longestFrameGapMs": 12148.2,
+          "longestInputDelayMs": 9116.8,
+          "longestEventMs": 9128,
+          "slowEvents": 154
+        },
+        {
+          "phase": "insert",
+          "longestTaskMs": 10151,
+          "longTasks": 1,
+          "totalBlockingMs": 10101,
+          "longestFrameGapMs": 10180.9,
+          "longestInputDelayMs": 1.6,
+          "longestEventMs": 10200,
+          "slowEvents": 17
+        }
+      ],
+      "frames": 1518,
+      "jobs": null,
+      "lastWorkerMs": null,
+      "nodes": 3010,
+      "edges": 2999,
+      "errors": []
+    }
+  ]
+}

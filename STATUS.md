@@ -15,6 +15,13 @@ started server, and a test run whose name pattern matched no test never ended (t
 tried in wave 2). Each fix has a test that fails on 0.1.1 and passes on 0.1.2. Details, commands and results in `VERIFICATION.md`,
 "Wave 3 improvements".
 
+Verified 2026-12-26 by an independent verify agent (wave 3): **verified with issues**. Each fix's test
+fails on 0.1.1 and passes on 0.1.2. The worker change was measured again with the builder's probe and
+with the verifier's own: on 0.1.2 no main-thread task was over 54 ms, against 7 to 12 s on 0.1.1. The
+release matches commit b79b825 byte for byte. One new low defect: after an edit stops an Insert, the
+drawer's status line says "Laying out the diagram to insert it…" until the new check ends. One test,
+racy since 0.1.1, was fixed in the test only. Details in `VERIFICATION.md`, "Wave 3 verification".
+
 Everything the brief asks for is built and exercised by a test, a script or a capture: diagrams with
 nodes, frames, groups and layers; connectors routed around nodes; markdown notes, code blocks and images
 drawn by the app's own renderer; pan, zoom and an overview; undo and redo; IndexedDB autosave and
@@ -82,6 +89,22 @@ custom node registry with an example plugin; and a renderer measured at 1,016, 1
   start-up at the median of 15 loads.
 - The arrows and Delete act on the selection while a toolbar or panel button has the focus; only Enter
   and Space are left to the button (kept by decision, `docs/DECISIONS.md` D20).
+- After an edit of the Mermaid source stops an Insert, the drawer's status line keeps saying "Laying out
+  the diagram to insert it…" until the check of the new source ends; the notice says correctly that
+  nothing was inserted (found in the wave-3 verification, not fixed).
+
+## Verification run on 2026-12-26 (wave 3, 0.1.2)
+
+- Fresh clone of b79b825: `npm ci` (31 packages, 5.8 s), `npm run test:all`: build ok, 141 unit and 34
+  end-to-end tests passed, 0 failed.
+- The new tests on a clone of def014b (0.1.1): every one failed as `VERIFICATION.md` says.
+- `node tests/perf/mermaid-drawer.mjs` on both builds (3 + 3 runs, then 1 + 1), a heartbeat probe of
+  the verifier's own, and `node tests/perf/startup.mjs --runs 15`: raw results
+  `tests/perf/results/*verify*`.
+- The release: checksums, the source archive against `git archive` of b79b825, a rebuild compared byte
+  for byte, the single file from disk and the site from 127.0.0.1:47243.
+- Four journeys through the UI of the released site; one capture, `review-w3-insert-stopped.png`.
+- After the test fix, `npm run test:all` again (`tests/last-run.txt`).
 
 ## Run on 2026-12-26 (wave 3, 0.1.2)
 

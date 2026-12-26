@@ -365,3 +365,165 @@ and stop their own servers and browser. After the final test run `netstat` showe
 47240 to 47249, and no process whose command line names this project was running. The release check that
 follows the commit stops its own static server; then `.scratch/` (the 0.1.1 clone and build, the release
 clone, the calibration scripts, `tmp`) is deleted and the ports are checked again.
+
+## Wave 3 verification
+
+Date: 2026-12-26. By the independent verifier of wave 3 (software QA engineer and front-end performance
+reviewer roles), who did not make the changes above. Checked: commit b79b825 (0.1.2) against its parent
+def014b (0.1.1), and the release in `builds/ronin-canvas/`. Same machine and tools as in "Environment"
+(Chrome 159.0.8154.113 headless through playwright-core 1.66.1, Node 24.21.0). `TMP`, `TEMP` and `TMPDIR`
+pointed at the git-ignored `.scratch/vw3/tmp` for every run. Servers only on 127.0.0.1, on this project's
+ports: 47241 and 47249 (the test harness), 47243 (release check and journeys), 47244 (drawer probe), 47245
+and 47246 (start-up probe), 47247 (the verifier's heartbeat probe). Other agents' builds ran on the machine
+the whole time, so timings vary between runs.
+
+The verification ran in three sittings: the studio's runs stopped twice (about 01:15 and 02:00), and the
+third sitting continued from the raw logs the first two left in `.scratch/vw3/out/`. Results from those
+sittings are marked "(earlier sitting)"; they are tool output, not notes, and the third sitting repeated
+the measurements and the full test run itself.
+
+**Verdict: verified with issues.** Every claimed change is real. Each fix's test fails on 0.1.1 and
+passes on 0.1.2. The medium issue (the page blocked for seconds) is gone: the builder's probe and the
+verifier's own probe both show it. The release matches its commit byte for byte and runs from a scratch
+copy. The verification found one new low defect: after a stopped Insert, the drawer's status line is
+wrong for several seconds (see "Found by the verification"). It also found one flaky end-to-end test,
+flaky since 0.1.1, and fixed the test only. No regression was found in the main user journeys.
+
+### Commands run and their results
+
+| Command | Result |
+| --- | --- |
+| `git clone . .scratch/vw3/final` (b79b825), `npm ci --prefer-offline`, `npm run test:all` | npm ci 5.8 s, 31 packages. Build ok (2.4 s). Unit tests: 141 passed, 0 failed. End-to-end: 34 passed, 0 failed (35.3 s). The selection test logged "JSON export of the selection: 33 ms"; the name-pattern run ended after 1,207 ms; no `tests/e2e/.downloads/` was left |
+| (earlier sitting) `npm run test:all` in two other clones of b79b825 | One run passed 141 unit and 34 end-to-end tests. The other passed 141 unit and 33 end-to-end tests, with 1 failure: "presses a focused button with Enter even with a node selected; ..." (`'' !== 'canvas'` right after Escape). See "Flaky test" below |
+| `diff -r` and `cmp` of the clone's `dist/` and `dist-single/ronin-canvas.html` against `builds/ronin-canvas/` | the single file is byte-identical; `site/` equals `dist/` except `bench.html` and `assets/bench-CuhLT4Hn.js`, which the release leaves out on purpose. The working tree's build is identical too |
+| `sha256sum -c SHA256SUMS.txt` in a scratch copy of `builds/ronin-canvas/` | all 8 files OK; the copy matches the earlier sitting's copy |
+| `git archive --format=tar.gz --prefix=ronin-canvas-0.1.2/ b79b825`, `cmp` with `ronin-canvas-0.1.2-src.tar.gz` | byte-identical (sha256 23ae5552...), 150 files, as many as `git ls-tree -r b79b825`; LICENSE and THIRD_PARTY_NOTICES.md inside the archive and beside it; package.json and `src/main.ts` say 0.1.2 |
+| verifier's release check (playwright-core): the single file from disk, then `site/` from a static server on 127.0.0.1:47243 | both opened as 0.1.2 (ready 274 and 208 ms) with `worker-src blob:` and `connect-src 'none'`. The drawer checked its sample in a worker ("Flowchart: 7 nodes, 6 links, 1 frames."; 1 worker, 0 jobs on the page, no fallback), and Insert reused that check (reused 1, 8 nodes). A worker started from a `blob:` URL inside the page failed to fetch 127.0.0.1:47249 ("Failed to fetch"), and the listener there received nothing. No console error or warning, no request outside `file:`, `blob:`, `data:` or the static server |
+| the new unit tests (`commands.test.ts` part, `mermaid-jobs.test.ts`) copied into a clone of def014b, `node --test` | both files fail on 0.1.1: "does not provide an export named 'fragmentDocument'", and `src/core/mermaid/protocol.ts` not found |
+| `npm run test:all` in the working tree with the test fix below (alongside the journeys, so slower) | build ok; 141 unit and 34 end-to-end tests passed, 0 failed (end-to-end 139.4 s) |
+| `npm run test:all` in the working tree after the docs, nothing else of the verifier running (`tests/last-run.txt`) | build ok (8.5 s); 141 unit and 34 end-to-end tests passed, 0 failed (60.8 s); JSON selection 37 ms; no `tests/e2e/.downloads/` left |
+
+### Each change: its test on 0.1.1 and on 0.1.2
+
+Method (earlier sitting): `.scratch/vw3/old` was a clone of def014b with 0.1.1's build. The 0.1.2
+end-to-end tests were copied into it unchanged, with the 0.1.2 harness beside them as `harness-w3.mjs`,
+and run against the 0.1.1 build. The 0.1.2 script tests were copied too and run against 0.1.1's own
+harness and `bench.mjs`. "On 0.1.2" means the fresh clone of b79b825 above.
+
+| Change | On 0.1.1 (the test, failing) | On 0.1.2 | Verdict |
+| --- | --- | --- | --- |
+| The Mermaid drawer checks in a Web Worker; a newer source stops an older check; Insert reuses the check (medium) | "checks a large chart in the worker without blocking the page; ..." failed: "the check blocked the page: its longest main-thread task took 3805 ms" (the builder saw 3,002 ms). "lays out in the worker exactly as on the main thread ..." and "hands a chart ... back to the page" failed: `app.newMermaidJobs is not a function`. "opens from disk (file://) ..." and "serves the site build with the same policy for workers" failed: the policy says `worker-src 'none'` | all pass | confirmed |
+| A damaged `current` autosave is copied to `damaged` (low) | failed: `null !== '{damaged'` | passes | confirmed |
+| Export failures other than `ExportError` are reported (low) | failed: no notice within 5 s | passes | confirmed |
+| JSON export of a selection in linear time (low) | failed: "the export took 2288 ms" (1 s bound); the unit test file does not load (no `fragmentDocument`) | passes; 33 ms | confirmed |
+| `bench.mjs` shows Vite's own error (low) | failed: only "vite preview exited with 1" | passes | confirmed |
+| The harness refuses a port that is already taken (found on the way) | failed: "Missing expected rejection" | passes | confirmed |
+| A run whose name pattern matches no test ends (found on the way) | failed: "still running after 60 s" | passes; the run ended after 1,207 ms in the fresh clone, 2,889 ms in the final run and 3,664 ms in an earlier sitting (busier machine; the builder measured 1.1 to 1.6 s) | confirmed |
+| `tests/e2e/.downloads/` deleted and removed after each run (task) | `git grep -n "\.downloads" def014b`: only `.gitignore` and `tests/e2e/harness.mjs` | the folder is absent from the working tree; neither the fresh clone's full run nor the verifier's runs left one | confirmed |
+| Version 0.1.2 (task) | - | `package.json`, `package-lock.json` and `src/main.ts`; the released single file and site report 0.1.2 | confirmed |
+
+### The medium issue, measured again
+
+The builder's probe, `tests/perf/mermaid-drawer.mjs` (pastes 2,997 nodes in 10 subgraphs, types 3 more
+lines key by key, then clicks Insert; Long Tasks API, frame gaps and Event Timing in the page), was run
+on both builds. The 0.1.1 build is def014b's, built in the clone; its main script hash is the same as in
+the builder's notes (`main-LYunGcTs.js`, 8d57add7...). Raw results:
+`tests/perf/results/mermaid-drawer-verify-*.json` (earlier sitting, 3 runs each) and
+`mermaid-drawer-verify2-*.json` (this sitting, 1 run each).
+
+| Run | Longest main-thread task, paste / typing / Insert | Longest input delay while typing | Insert, click to shapes | The final check |
+| --- | --- | --- | --- | --- |
+| builder, 0.1.1 (median of 3) | 7,086 / 11,804 / 10,820 ms | 11,106 ms | 10.9 s | 11.4 to 14.0 s, last key to result |
+| verifier, earlier sitting, 0.1.1 (median of 3) | 7,236 / 11,519 / 11,060 ms | 11,285 ms | 11.1 s | 8.3 to 12.0 s, last key to result |
+| verifier, this sitting, 0.1.1 (1 run) | 6,988 / 12,154 / 10,151 ms | 9,117 ms | 10.2 s | 11.9 s, last key to result |
+| builder, 0.1.2 (median of 3) | 51 / none / none (53 ms worst) | 5.7 ms | 0.1 s | 11.0 to 13.3 s in the worker |
+| verifier, earlier sitting, 0.1.2 (median of 3) | none / none / none in all 3 runs; longest frame gap 50 ms | 3.1 ms | 67 ms | 6.9 to 7.3 s in the worker |
+| verifier, this sitting, 0.1.2 (1 run) | none / none / 54 ms; longest frame gap 78 ms | 4.1 ms | 121 ms | 15.8 s in the worker |
+
+"None" means no task of 50 ms or more. In every 0.1.2 run the jobs ran in a worker (mainThread 0); each
+run started 5 jobs, cancelled 2, completed 3 and reused 1 at Insert, as the builder reports.
+
+The verifier's own probe uses no Long Tasks API, so it does not share the builder's method. A
+`setTimeout(10 ms)` heartbeat in the page records the largest gap between its callbacks. The driver also
+calls `page.evaluate` every 100 ms and records the longest round trip, which waits for any long task. The
+steps are the same: paste, type one line key by key, then Insert. One run per build, in both sittings:
+
+| Build | Largest heartbeat gap, paste / typing / Insert | Longest evaluate round trip | Insert, click to shapes |
+| --- | --- | --- | --- |
+| 0.1.1 (earlier sitting / this sitting) | 5,818 / 9,091 / 11,487 ms; 8,643 / 11,468 / 12,965 ms | up to 11,382 ms; up to 12,900 ms | 11.5 s; 13.0 s |
+| 0.1.2 (earlier sitting / this sitting) | 40 / 23 / 66 ms; 62 / 25 / 73 ms | up to 37 ms; up to 14 ms | 76 ms; 83 ms |
+
+The claim holds: the page no longer blocks, and Insert no longer runs the import again. The check itself
+is not faster. Its time in the worker ranged from 6.9 to 15.8 s across these runs, depending on the
+machine's load; the builder's "11 to 13 s" is within that range but narrower.
+
+Start-up: `node tests/perf/startup.mjs --runs 15 <0.1.1 dist> dist` (raw:
+`tests/perf/results/startup-verify-2026-12-26.json`) gave ready 113.1 ms (0.1.1) against 120.7 ms (0.1.2)
+at the median, DOMContentLoaded 85.8 against 93.7 ms, heap after GC 3.13 against 3.15 MB, and scripts of
+584,734 against 804,623 bytes. The builder measured 128.2 against 135.5 ms: the same 7 ms difference.
+
+### Regression journeys (driven by the verifier)
+
+A playwright-core script drove the released `site/` from a static server on 127.0.0.1:47243, through the
+UI, with a fresh browser context for each journey. All four passed, with no console error, no page error
+and no request outside the app:
+
+| Journey | What happened |
+| --- | --- |
+| Draw, connect, group, undo, redo | Box tool, click, type "Web"; B, click, type "API"; Ctrl+A selected 2 nodes; C made 1 connector; Ctrl+A, Ctrl+G made 1 group; Ctrl+Z twice took the group and the connector away; Ctrl+Shift+Z twice brought both back |
+| The page responds during a check; Insert twice | A pasted chart of 2,000 nodes in 10 subgraphs took 4.8 s to check in the worker. Meanwhile a box was placed with B and a click, then labelled, in 224 ms (458 ms in the first try), while the status line still read "Checking the diagram…". Insert took 94 ms (140 ms) and reused the check. A second Insert added 2,010 more nodes, none sharing an id with the first copy. Undo took only the second copy away and left the first unchanged (its nodes compared as JSON). Jobs: 2 started, 2 reused, 0 on the page |
+| A source changed while Insert waits | Insert clicked at once on a new 2,000-node chart, then a line typed into the source: the notice "Insert stopped: the Mermaid source changed before its layout was ready. Nothing was inserted.", 0 nodes inserted, then the new source's check ended ("Flowchart: 2001 nodes, 2000 links, 10 frames."); 1 job cancelled, 0 on the page |
+| Export and autosave | The Swarm example (`#example=swarm`): Export to SVG (210,179 bytes), PNG at 2x (556,514 bytes) and JSON of the whole drawing (11,118 bytes), each a download; after a reload the autosave restored the same 29 nodes and 14 connectors |
+
+### Found by the verification
+
+**Flaky test, since 0.1.1 (fixed in the test).** "presses a focused button with Enter even with a node
+selected; ..." (added in e355421, 0.1.1) asks where the focus is right after Escape closes the export
+dialog. The app moves the focus to the canvas in the dialog's `close` event (`src/ui/chrome.ts`), and
+that event comes in a later task than Escape. The verifier repeated the test's steps 40 times per build,
+twice: right after Escape the focus was still on the Export button in 4 + 4 of 80 tries on 0.1.1 and in
+6 + 2 of 80 on 0.1.2. 200 ms later it was on the canvas in all 160. So 0.1.2 did not cause this; the
+test is racy. The test now waits up to 2 s for the focus before its assertion. Afterwards the test passed
+16 runs out of 16 (`--test-name-pattern`) and in both later full runs. Only the test changed. The app and
+the release are unchanged.
+
+**New low defect in 0.1.2 (not fixed).** After an edit of the source stops an Insert, the drawer's status
+line keeps saying "Laying out the diagram to insert it…" until the new source's check ends. Meanwhile the
+notice says the insert was stopped and nothing was inserted. Measured on the released single file:
+2,000 nodes in 10 subgraphs, Insert at once, a line typed 400 ms later. The notice showed at 269 ms. The
+status line read "Laying out the diagram to insert it…" (busy) until 3,855 ms, then gave the new result.
+No "Checking the diagram…" was shown. With 3,000 nodes this lasts as long as a check (7 to 16 s above).
+Cause: the `catch` of `insertMermaid` in `src/ui/chrome.ts` calls `stopBusy()` for a `CancelledError` too,
+and so cancels the busy timer that the newer check has just started. The likely fix is one line: leave
+the status line to the job that replaced the insert, with no `stopBusy()` on `CancelledError`. It is not
+fixed here, because a change to the app needs a new release (D-026); it is left for the owner.
+Screenshot: `docs/screenshots/review-w3-insert-stopped.png`.
+
+**Notes from the code review (no defect).**
+- The kept outcome that Insert reuses is shared between inserts. This is safe because the document model
+  is immutable (`readonly` fields, patches make new objects) and `insertFragment` gives every node and
+  connector a new id. The second journey checked both.
+- Closing the drawer does not stop a running check, so the worker finishes it. `MermaidJobs.forget()` is
+  never called, so the last import stays in the page's memory until the next check.
+
+### Still open after the verification
+
+| Severity | Issue |
+| --- | --- |
+| medium | Needs other machines or the user: tested only in Chrome 159 on Windows 11 at device scale 1. Not tried: other browsers, touch, the system clipboard, a file manager's drag and drop, screen readers, and a browser without worker support (the fallbacks are unit-tested with a fake worker). The GitHub Actions workflow has never run (no remote). |
+| low | New in 0.1.2: after an edit stops an Insert, the status line says "Laying out the diagram to insert it…" until the new check ends, while the notice says nothing was inserted (above). |
+| low | The arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept by decision, `docs/DECISIONS.md` D20). |
+| low | A chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more) is laid out on the page, which does not respond while it works, as in 0.1.1 (D16). |
+| low | A check of a large chart still takes seconds in the worker (6.9 to 15.8 s for 3,000 nodes in 10 subgraphs in these runs); the page responds meanwhile. |
+| low | 219,889 bytes more script (804,623 instead of 584,734 bytes) and about 7 ms more start-up at the median (D14). |
+| low | A dropped `.mmd` file that the browser cannot read gives no notice: `bindDrop` in `src/ui/app.ts` calls `file.text()` with no `catch` (checked in the code). |
+| low | A stored autosave record with no text at all, which the app never writes, is treated as no autosave and written over (D19). |
+| low | The status line says "1 frames" for a single frame (seen in the release check: "Flowchart: 7 nodes, 6 links, 1 frames."). |
+
+### Processes and scratch (verification)
+
+Every probe, journey and check script started its own static server and browser and stopped them. The
+test harness did the same. At the end `netstat` showed nothing listening on 127.0.0.1:47240 to 47249, and
+no process whose command line names this project was running. `.scratch/vw3/` (the clones, the release
+copy, the scripts, `tmp`) was deleted. Its numbers are in the tables above, and the drawer and start-up
+raw results were copied to `tests/perf/results/`.

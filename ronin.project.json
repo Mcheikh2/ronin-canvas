@@ -28,7 +28,7 @@
     "Accessibility specialist"
   ],
   "status": "usable",
-  "status_note": "Version 0.1.2: 0.1.1 plus the wave-3 improvements, see VERIFICATION.md ('Wave 3 improvements'). The Mermaid drawer now checks charts in a Web Worker, so the page keeps responding while a chart of 3,000 nodes is laid out (the longest main-thread task while pasting, typing and inserting it fell from 7 to 12 seconds to at most 53 ms), and Insert reuses the check. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
+  "status_note": "Version 0.1.2: 0.1.1 plus the wave-3 improvements, see VERIFICATION.md ('Wave 3 improvements'), independently verified with issues ('Wave 3 verification'). The Mermaid drawer now checks charts in a Web Worker, so the page keeps responding while a chart of 3,000 nodes is laid out (the longest main-thread task while pasting, typing and inserting it fell from 7 to 12 seconds (medians) to at most 54 ms in the builder's and the verifier's runs), and Insert reuses the check. Every feature of the brief is built and exercised by a unit test, an end-to-end test in Chrome, the benchmark or a screenshot. Tested only in Google Chrome 159 on Windows 11 at device scale 1. Full redraws between 20% and about 40% zoom reach about 20 ms (p95).",
   "working": [
     "Boxes in 15 shapes, notes, code blocks, text, lifelines and frames placed by hand; labels edited in place (e2e 'drawing through the UI', 'tools')",
     "Frames that carry their contents, nesting and reparenting; groups; align, distribute and order (unit commands.test.ts; e2e 'tools', 'inspector')",
@@ -71,9 +71,10 @@
     "Autosave keeps one drawing and the previous one per browser profile; use files for more",
     "PNG export is limited by browsers to 16,384 pixels a side and 268 million pixels",
     "Links in notes are drawn but never opened",
-    "A Mermaid check of a large chart still takes seconds (3,000 nodes in 10 subgraphs: 11 to 13 s on a busy machine), now in a Web Worker so the page responds; a chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which does not respond while it works (docs/MERMAID.md)",
+    "A Mermaid check of a large chart still takes seconds (3,000 nodes in 10 subgraphs: 6.9 to 15.8 s in the builder's and the verifier's runs on the shared machine), now in a Web Worker so the page responds; a chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which does not respond while it works (docs/MERMAID.md)",
     "The arrows and Delete act on the selection wherever the focus is outside a text field, also while a toolbar or panel button has it (only Enter and Space are left to the button)",
-    "The page carries the Mermaid worker's code: 804,623 bytes of scripts instead of 584,734, and 7 ms more start-up at the median of 15 loads (docs/PERFORMANCE.md)"
+    "The page carries the Mermaid worker's code: 804,623 bytes of scripts instead of 584,734, and 7 ms more start-up at the median of 15 loads (docs/PERFORMANCE.md)",
+    "After an edit of the Mermaid source stops an Insert, the drawer's status line keeps saying 'Laying out the diagram to insert it…' until the check of the new source ends (3.6 s for 2,000 nodes in the verifier's probe), while the notice says correctly that nothing was inserted (found in the wave-3 verification, not fixed)"
   ],
   "dependencies": [
     "@dagrejs/dagre 3.1.5 (MIT; bundles @dagrejs/graphlib 4.1.0, MIT)",
@@ -192,6 +193,12 @@
       "caption": "Wave 3: a PNG export that failed for a reason of the browser's (simulated by the script) is reported and the export dialog stays open",
       "kind": "browser",
       "command": "npm run build && node scripts/screenshots.mjs wave3"
+    },
+    {
+      "file": "docs/screenshots/review-w3-insert-stopped.png",
+      "caption": "Wave-3 verification capture of a low defect in 0.1.2: an Insert of 2,000 nodes stopped because the source changed; the notice says nothing was inserted, but the status line still reads 'Laying out the diagram to insert it…'",
+      "kind": "browser",
+      "command": "node \"$RONIN_ROOT/tools/shot-web.mjs\" --file ../../builds/ronin-canvas/ronin-canvas.html --steps review-w3-steps.json --width 1440 --height 900 (steps in docs/screenshots/README.md)"
     }
   ],
   "performance": [
@@ -284,6 +291,12 @@
       "value": "29,850 selected nodes: 2,149 ms in 0.1.1, 37 ms in 0.1.2 (the e2e test fails above 1 s); 20,000 flat nodes: 3,043 ms against 20 ms; 50,000: 10,078 against 60 ms",
       "method": "e2e 'exports a selection of 29,850 nodes as JSON in linear time ...' run against both builds (37 ms from tests/last-run.txt); the 20,000 and 50,000 figures from a scratch script timing app.exportFile in the page, Chrome 159 headless, one run each",
       "date": "2026-12-26"
+    },
+    {
+      "metric": "Main thread while the Mermaid drawer checks and inserts 2,997 pasted and 3 typed nodes in 10 subgraphs, measured again by the wave-3 verifier",
+      "value": "tests/perf/mermaid-drawer.mjs, longest task (paste / typing / Insert): 0.1.1 7,236 / 11,519 / 11,060 ms (median of 3) and 6,988 / 12,154 / 10,151 ms (1 run); 0.1.2 none of 50 ms or more in 3 runs, and none / none / 54 ms in 1 run. Insert, click to shapes: 11.1 s and 10.2 s against 67 ms and 121 ms. The verifier's own heartbeat probe (largest gap of a 10 ms timer in the page): 0.1.1 up to 11,487 and 12,965 ms, 0.1.2 up to 66 and 73 ms. The check in the worker took 6.9 to 7.3 s and 15.8 s",
+      "method": "verifier's re-runs in clones of def014b and b79b825, Chrome 159 headless through playwright-core, machine shared with other agents' builds; raw results tests/perf/results/mermaid-drawer-verify*.json; the heartbeat probe is described in VERIFICATION.md ('Wave 3 verification')",
+      "date": "2026-12-26"
     }
   ],
   "blockers": [],
@@ -295,13 +308,18 @@
   ],
   "review": {
     "verdict": "verified-with-issues",
-    "by": "verify agent, wave 2",
-    "date": "2026-12-25",
+    "by": "verify agent, wave 3",
+    "date": "2026-12-26",
     "open_issues": [
-      "low: the arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept by decision in wave 3, docs/DECISIONS.md D20: after a click on a tool or inspector button the focus stays there and nudging or deleting right after is the common case; the owner may decide otherwise)",
-      "low: a Mermaid chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which blocks while it works, as in 0.1.1 (wave 3)",
-      "low: a dropped .mmd file that the browser cannot read gives no notice (file.text() rejection not caught; found in wave 3, not fixed)",
-      "low: a stored autosave record without a text at all (the app never writes one) is still treated as no autosave and overwritten by the next autosave (docs/DECISIONS.md D19)"
+      "medium: tested only in Chrome 159 on Windows 11 at device scale 1. Not tried: other browsers and systems, high-DPI screens, touch, the system clipboard, a file manager's drag and drop, screen readers, a browser without worker support. The GitHub Actions workflow has never run (no remote)",
+      "low (new in 0.1.2): after an edit of the source stops an Insert, the Mermaid drawer's status line keeps saying 'Laying out the diagram to insert it…' until the new check ends, while the notice says nothing was inserted. Cause: insertMermaid in src/ui/chrome.ts calls stopBusy() on CancelledError and so cancels the newer check's busy timer",
+      "low: the arrows and Delete act on the canvas selection while a toolbar or panel button has the focus (kept by decision, docs/DECISIONS.md D20; the owner may decide otherwise)",
+      "low: a Mermaid chart deeper than a worker's stack (a plain chain of about 1,000 nodes or more in Chrome 159) is laid out on the page, which blocks while it works, as in 0.1.1 (D16)",
+      "low: checking a large Mermaid chart still takes seconds in the worker (6.9 to 15.8 s for 3,000 nodes in 10 subgraphs in the builder's and the verifier's runs); the page responds meanwhile",
+      "low: the page's scripts grew by 219,889 bytes (the worker carries a second copy of dagre, marked and Prism), start-up about 7 ms slower at the median (D14)",
+      "low: a dropped .mmd file that the browser cannot read gives no notice (bindDrop in src/ui/app.ts calls file.text() with no catch; predates 0.1.2)",
+      "low: a stored autosave record with no text at all (the app never writes one) is treated as no autosave and overwritten (D19)",
+      "low: the drawer's status line says '1 frames' for a single frame"
     ]
   },
   "updated": "2026-12-26"

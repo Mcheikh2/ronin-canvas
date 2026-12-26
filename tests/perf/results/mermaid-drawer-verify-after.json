@@ -1,0 +1,258 @@
+{
+  "date": "2026-12-26T00:15:43.534Z",
+  "label": "verify-after",
+  "dist": "dist",
+  "chart": {
+    "nodes": 2997,
+    "subgraphs": 10,
+    "links": 2996,
+    "typedLines": 3,
+    "finalNodes": 3000,
+    "sourceChars": 120621
+  },
+  "machine": {
+    "cpus": "AMD Ryzen 9 7900X 12-Core Processor",
+    "cores": 24,
+    "platform": "win32 10.0.26300",
+    "node": "v24.21.0"
+  },
+  "chrome": "159.0.8154.113",
+  "headless": true,
+  "medians": {
+    "startup": {
+      "readyAtMs": 151,
+      "domContentLoadedMs": 86,
+      "heapUsedMb": 3.13
+    },
+    "wall": {
+      "pasteToResultMs": 5714,
+      "typingMs": 6360,
+      "lastKeyToResultMs": 7017,
+      "insertMs": 67
+    },
+    "lastWorkerMs": 7172,
+    "phases": [
+      {
+        "phase": "paste",
+        "longestTaskMs": 0,
+        "longTasks": 0,
+        "totalBlockingMs": 0,
+        "longestFrameGapMs": 33.5,
+        "longestInputDelayMs": 1,
+        "longestEventMs": 16,
+        "slowEvents": 15
+      },
+      {
+        "phase": "typing",
+        "longestTaskMs": 0,
+        "longTasks": 0,
+        "totalBlockingMs": 0,
+        "longestFrameGapMs": 0,
+        "longestInputDelayMs": 3.1,
+        "longestEventMs": 16,
+        "slowEvents": 113
+      },
+      {
+        "phase": "insert",
+        "longestTaskMs": 0,
+        "longTasks": 0,
+        "totalBlockingMs": 0,
+        "longestFrameGapMs": 44.3,
+        "longestInputDelayMs": 1.1,
+        "longestEventMs": 56,
+        "slowEvents": 17
+      }
+    ]
+  },
+  "runs": [
+    {
+      "run": 0,
+      "version": "0.1.2",
+      "startup": {
+        "readyAtMs": 203,
+        "domContentLoadedMs": 86,
+        "heapUsedMb": 3.14
+      },
+      "wall": {
+        "pasteToResultMs": 5714,
+        "typingMs": 6377,
+        "lastKeyToResultMs": 7017,
+        "insertMs": 65
+      },
+      "phases": [
+        {
+          "phase": "paste",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 33.5,
+          "longestInputDelayMs": 0.9,
+          "longestEventMs": 48,
+          "slowEvents": 15
+        },
+        {
+          "phase": "typing",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 0,
+          "longestInputDelayMs": 4.9,
+          "longestEventMs": 24,
+          "slowEvents": 129
+        },
+        {
+          "phase": "insert",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 44.4,
+          "longestInputDelayMs": 1.2,
+          "longestEventMs": 56,
+          "slowEvents": 17
+        }
+      ],
+      "frames": 3914,
+      "jobs": {
+        "started": 5,
+        "completed": 3,
+        "failed": 0,
+        "cancelled": 2,
+        "reused": 1,
+        "joined": 0,
+        "workers": 3,
+        "mainThread": 0,
+        "deep": 0
+      },
+      "lastWorkerMs": 7172,
+      "nodes": 3010,
+      "edges": 2999,
+      "errors": []
+    },
+    {
+      "run": 1,
+      "version": "0.1.2",
+      "startup": {
+        "readyAtMs": 151,
+        "domContentLoadedMs": 124,
+        "heapUsedMb": 3.13
+      },
+      "wall": {
+        "pasteToResultMs": 5772,
+        "typingMs": 6319,
+        "lastKeyToResultMs": 6693,
+        "insertMs": 67
+      },
+      "phases": [
+        {
+          "phase": "paste",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 50,
+          "longestInputDelayMs": 1.4,
+          "longestEventMs": 16,
+          "slowEvents": 15
+        },
+        {
+          "phase": "typing",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 0,
+          "longestInputDelayMs": 0.9,
+          "longestEventMs": 16,
+          "slowEvents": 113
+        },
+        {
+          "phase": "insert",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 44.3,
+          "longestInputDelayMs": 1.1,
+          "longestEventMs": 64,
+          "slowEvents": 17
+        }
+      ],
+      "frames": 3891,
+      "jobs": {
+        "started": 5,
+        "completed": 3,
+        "failed": 0,
+        "cancelled": 2,
+        "reused": 1,
+        "joined": 0,
+        "workers": 3,
+        "mainThread": 0,
+        "deep": 0
+      },
+      "lastWorkerMs": 6865,
+      "nodes": 3010,
+      "edges": 2999,
+      "errors": []
+    },
+    {
+      "run": 2,
+      "version": "0.1.2",
+      "startup": {
+        "readyAtMs": 92,
+        "domContentLoadedMs": 72,
+        "heapUsedMb": 3.13
+      },
+      "wall": {
+        "pasteToResultMs": 4499,
+        "typingMs": 6360,
+        "lastKeyToResultMs": 7115,
+        "insertMs": 68
+      },
+      "phases": [
+        {
+          "phase": "paste",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 27.8,
+          "longestInputDelayMs": 1,
+          "longestEventMs": 16,
+          "slowEvents": 15
+        },
+        {
+          "phase": "typing",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 0,
+          "longestInputDelayMs": 3.1,
+          "longestEventMs": 16,
+          "slowEvents": 83
+        },
+        {
+          "phase": "insert",
+          "longestTaskMs": 0,
+          "longTasks": 0,
+          "totalBlockingMs": 0,
+          "longestFrameGapMs": 38.9,
+          "longestInputDelayMs": 1.1,
+          "longestEventMs": 56,
+          "slowEvents": 17
+        }
+      ],
+      "frames": 3752,
+      "jobs": {
+        "started": 5,
+        "completed": 3,
+        "failed": 0,
+        "cancelled": 2,
+        "reused": 1,
+        "joined": 0,
+        "workers": 3,
+        "mainThread": 0,
+        "deep": 0
+      },
+      "lastWorkerMs": 7302,
+      "nodes": 3010,
+      "edges": 2999,
+      "errors": []
+    }
+  ]
+}
